@@ -42,7 +42,11 @@ export function AuthModal() {
         if (active) setError(msg);
       },
     }).then((fn) => {
-      cleanup = fn;
+      if (!active) {
+        fn();
+      } else {
+        cleanup = fn;
+      }
     });
 
     return () => {
@@ -92,8 +96,12 @@ export function AuthModal() {
 
         <div className="stack-md" style={{ marginBottom: 18 }}>
           {googleClientId ? (
-            <div className="google-signin-shell">
-              <div ref={googleBtnRef} id="google-signin-btn-container" />
+            <div className="google-signin-slot">
+              <div
+                ref={googleBtnRef}
+                id="google-signin-btn-container"
+                className="google-signin-mount"
+              />
             </div>
           ) : (
             <div className="info-banner" style={{ fontSize: '0.84rem' }}>

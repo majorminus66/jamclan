@@ -22,6 +22,7 @@ export function SpotifyEmbed({ kind, spotifyId, title, compact = true }: Spotify
         borderRadius: 16,
         background: 'rgba(255, 255, 255, 0.5)',
         display: 'block',
+        maxWidth: '100%',
       }}
     />
   );

@@ -208,7 +208,7 @@ export function TrackPicker({ roundId, slotIndex, existing, onSaved }: TrackPick
           Search Spotify by song/artist or paste a Spotify track link
         </label>
         <div className="row-gap">
-          <div style={{ position: 'relative', flex: 1, minWidth: 220 }}>
+          <div style={{ position: 'relative', flex: 1, minWidth: 'min(220px, 100%)' }}>
             <Search
               size={16}
               style={{
@@ -265,12 +265,6 @@ export function TrackPicker({ roundId, slotIndex, existing, onSaved }: TrackPick
                 setShowPreview(false);
               }}
               className="track-row"
-              style={{
-                border: 'none',
-                textAlign: 'left',
-                width: '100%',
-                transition: 'transform 0.14s ease',
-              }}
             >
               {track.albumArtUrl ? (
                 <img src={track.albumArtUrl} alt="" className="track-art" />

@@ -78,6 +78,14 @@ export function loadGoogleIdentityServices(): Promise<GoogleAccountsId> {
   return gsiLoadPromise;
 }
 
+function computeGoogleButtonWidth(container: HTMLElement): number {
+  const rectWidth = container.getBoundingClientRect().width;
+  const parentWidth = container.parentElement?.getBoundingClientRect().width ?? 0;
+  const available = Math.floor(rectWidth || parentWidth || 280);
+  if (available <= 0) return 260;
+  return Math.min(360, available >= 200 ? available : Math.max(160, available));
+}
+
 export async function renderGoogleSignInButton(params: {
   container: HTMLElement;
   clientId: string;
@@ -85,6 +93,9 @@ export async function renderGoogleSignInButton(params: {
   onError?: (message: string) => void;
 }): Promise<() => void> {
   let cancelled = false;
+  let resizeObserver: ResizeObserver | null = null;
+  let lastRenderedWidth = 0;
+
   try {
     const idApi = await loadGoogleIdentityServices();
     if (cancelled) return () => {};
@@ -102,17 +113,33 @@ export async function renderGoogleSignInButton(params: {
       cancel_on_tap_outside: true,
     });
 
-    params.container.innerHTML = '';
-    const targetWidth = Math.min(360, Math.max(240, params.container.clientWidth || 320));
-    idApi.renderButton(params.container, {
-      type: 'standard',
-      theme: 'outline',
-      size: 'large',
-      text: 'continue_with',
-      shape: 'pill',
-      logo_alignment: 'center',
-      width: targetWidth,
-    });
+    const render = () => {
+      if (cancelled) return;
+      const targetWidth = computeGoogleButtonWidth(params.container);
+      if (lastRenderedWidth > 0 && Math.abs(targetWidth - lastRenderedWidth) < 8) {
+        return;
+      }
+      lastRenderedWidth = targetWidth;
+      params.container.innerHTML = '';
+      idApi.renderButton(params.container, {
+        type: 'standard',
+        theme: 'outline',
+        size: 'large',
+        text: 'continue_with',
+        shape: 'pill',
+        logo_alignment: 'center',
+        width: targetWidth,
+      });
+    };
+
+    render();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => {
+        render();
+      });
+      resizeObserver.observe(params.container);
+    }
   } catch (err) {
     if (!cancelled) {
       params.onError?.(err instanceof Error ? err.message : 'Unable to load Google Sign-In.');
@@ -121,6 +148,8 @@ export async function renderGoogleSignInButton(params: {
 
   return () => {
     cancelled = true;
+    resizeObserver?.disconnect();
+    resizeObserver = null;
   };
 }
 

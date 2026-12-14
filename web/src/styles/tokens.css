@@ -28,7 +28,11 @@
   --accent-sky: #2587c9;
   --accent-danger: #d1435b;
 
-  /* Neumorphic depth system */
+  /* Neumorphic depth system — see /AGENTS.md for full UI rules
+   * - Raised (--neu-shadow / --neu-shadow-sm): top-level cards + all clickable controls.
+   * - Inset (--neu-inset / --neu-inset-sm): nested info/cards, badges, readouts, banners, form inputs.
+   * - Frameless: never wrap buttons in a neumorphic container bubble.
+   */
   --neu-shadow:
     -9px -9px 20px rgba(255, 255, 255, 0.92),
     10px 12px 24px rgba(164, 175, 200, 0.52),
@@ -47,6 +51,9 @@
   --neu-inset-sm:
     inset 2px 2px 5px rgba(166, 177, 201, 0.45),
     inset -2px -2px 5px rgba(255, 255, 255, 0.88);
+  --neu-selected-bg: linear-gradient(145deg, #ffffff 0%, #ede7fe 100%);
+  --neu-selected-border: rgba(138, 108, 242, 0.58);
+  --neu-selected-ring: 0 0 0 2px rgba(178, 148, 246, 0.3);
 
   /* Liquid Glass surfaces */
   --glass-bg: rgba(255, 255, 255, 0.58);

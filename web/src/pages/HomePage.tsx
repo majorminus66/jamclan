@@ -88,7 +88,7 @@ export function HomePage() {
 
           <div className="grid-3">
             <article className="neu-card">
-              <div className="nav-brand-mark" style={{ width: 42, height: 42, borderRadius: 14 }}>
+              <div className="step-icon-badge">
                 <Disc size={20} />
               </div>
               <h3 style={{ margin: 0, fontSize: '1.12rem', fontWeight: 800 }}>
@@ -101,7 +101,7 @@ export function HomePage() {
             </article>
 
             <article className="neu-card">
-              <div className="nav-brand-mark" style={{ width: 42, height: 42, borderRadius: 14 }}>
+              <div className="step-icon-badge">
                 <ListMusic size={20} />
               </div>
               <h3 style={{ margin: 0, fontSize: '1.12rem', fontWeight: 800 }}>
@@ -114,7 +114,7 @@ export function HomePage() {
             </article>
 
             <article className="neu-card">
-              <div className="nav-brand-mark" style={{ width: 42, height: 42, borderRadius: 14 }}>
+              <div className="step-icon-badge">
                 <Trophy size={20} />
               </div>
               <h3 style={{ margin: 0, fontSize: '1.12rem', fontWeight: 800 }}>

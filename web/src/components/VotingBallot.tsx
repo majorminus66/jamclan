@@ -323,7 +323,7 @@ export function VotingBallot({
                 <div className="row-between" style={{ gap: 12 }}>
                   <input
                     className="neu-input"
-                    style={{ flex: 1, minWidth: 190, padding: '10px 13px', fontSize: '0.88rem' }}
+                    style={{ flex: 1, minWidth: 'min(190px, 100%)', padding: '10px 13px', fontSize: '0.88rem' }}
                     type="text"
                     maxLength={280}
                     placeholder="Add anonymous banter or feedback (optional)"
