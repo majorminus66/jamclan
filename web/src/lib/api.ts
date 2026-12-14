@@ -1,8 +1,8 @@
 import { API_BASE_URL } from './config';
 import type {
+  ClanDetailPayload,
+  ClanListItem,
   DeadlineMode,
-  GroupDetailPayload,
-  GroupListItem,
   LeagueDetailPayload,
   LeagueListItem,
   LeagueRules,
@@ -103,36 +103,36 @@ export const api = {
     });
   },
 
-  // Groups
-  listGroups() {
-    return request<{ groups: GroupListItem[] }>('/api/groups');
+  // Clans
+  listClans() {
+    return request<{ clans: ClanListItem[] }>('/api/clans');
   },
-  createGroup(input: {
+  createClan(input: {
     name: string;
     description?: string;
     accentTheme?: string;
     fromLeagueId?: string;
   }) {
-    return request<{ group: GroupDetailPayload['group'] }>('/api/groups', {
+    return request<{ clan: ClanDetailPayload['clan'] }>('/api/clans', {
       method: 'POST',
       body: JSON.stringify(input),
     });
   },
-  joinGroup(inviteCode: string) {
-    return request<{ group: GroupDetailPayload['group']; alreadyMember: boolean }>(
-      '/api/groups/join',
+  joinClan(inviteCode: string) {
+    return request<{ clan: ClanDetailPayload['clan']; alreadyMember: boolean }>(
+      '/api/clans/join',
       {
         method: 'POST',
         body: JSON.stringify({ inviteCode }),
       }
     );
   },
-  getGroup(groupId: string) {
-    return request<GroupDetailPayload>(`/api/groups/${encodeURIComponent(groupId)}`);
+  getClan(clanId: string) {
+    return request<ClanDetailPayload>(`/api/clans/${encodeURIComponent(clanId)}`);
   },
-  updateGroup(groupId: string, input: { name?: string; description?: string }) {
-    return request<{ group: GroupDetailPayload['group'] }>(
-      `/api/groups/${encodeURIComponent(groupId)}`,
+  updateClan(clanId: string, input: { name?: string; description?: string }) {
+    return request<{ clan: ClanDetailPayload['clan'] }>(
+      `/api/clans/${encodeURIComponent(clanId)}`,
       {
         method: 'PATCH',
         body: JSON.stringify(input),
@@ -149,7 +149,7 @@ export const api = {
       name: string;
       description?: string;
       accentTheme?: string;
-      groupId?: string | null;
+      clanId?: string | null;
       deadlineMode?: DeadlineMode;
       submissionDurationHours?: number;
       votingDurationHours?: number;

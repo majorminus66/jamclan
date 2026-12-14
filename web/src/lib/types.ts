@@ -61,8 +61,8 @@ export interface LeagueListItem {
   hostUserId: string;
   role: 'host' | 'member' | string;
   accentTheme: string;
-  groupId?: string | null;
-  groupName?: string | null;
+  clanId?: string | null;
+  clanName?: string | null;
   completedAt?: string | null;
   isCompleted?: boolean;
   rules: LeagueRules;
@@ -303,7 +303,7 @@ export interface LeagueAwards {
 
 export interface LeagueDetailPayload {
   league: Omit<LeagueListItem, 'memberCount' | 'membersPreview' | 'totalRounds' | 'activeRound'>;
-  group?: {
+  clan?: {
     id: string;
     name: string;
     inviteCode: string;
@@ -346,7 +346,7 @@ export interface RoundWorkspacePayload {
   results: RankedSubmissionResult[] | null;
 }
 
-export interface GroupListItem {
+export interface ClanListItem {
   id: string;
   name: string;
   description: string;
@@ -362,7 +362,7 @@ export interface GroupListItem {
   completedLeagueCount: number;
 }
 
-export interface GroupHighlightLeader {
+export interface ClanHighlightLeader {
   userId: string;
   displayName: string;
   username: string;
@@ -372,7 +372,7 @@ export interface GroupHighlightLeader {
   tiedCount: number;
 }
 
-export interface GroupStandingEntry {
+export interface ClanStandingEntry {
   rank: number;
   isTied: boolean;
   userId: string;
@@ -396,9 +396,9 @@ export interface GroupStandingEntry {
   } | null;
 }
 
-export interface GroupDetailPayload {
-  group: Omit<
-    GroupListItem,
+export interface ClanDetailPayload {
+  clan: Omit<
+    ClanListItem,
     'memberCount' | 'membersPreview' | 'leagueCount' | 'activeLeagueCount' | 'completedLeagueCount'
   >;
   summary: {
@@ -408,13 +408,13 @@ export interface GroupDetailPayload {
   };
   members: LeagueMemberPreview[];
   highlights: {
-    mostPoints: GroupHighlightLeader | null;
-    mostLeagueVictories: GroupHighlightLeader | null;
-    mostRoundVictories: GroupHighlightLeader | null;
-    mostDownvotesReceived: GroupHighlightLeader | null;
-    mostDownvotesGiven: GroupHighlightLeader | null;
+    mostPoints: ClanHighlightLeader | null;
+    mostLeagueVictories: ClanHighlightLeader | null;
+    mostRoundVictories: ClanHighlightLeader | null;
+    mostDownvotesReceived: ClanHighlightLeader | null;
+    mostDownvotesGiven: ClanHighlightLeader | null;
   };
-  standings: GroupStandingEntry[];
+  standings: ClanStandingEntry[];
   leagues: Array<{
     id: string;
     name: string;
@@ -435,7 +435,7 @@ export interface GroupDetailPayload {
     createdAt: string;
   }>;
   myRelationships: {
-    inGroup: UserRelationshipSummary;
-    allTimeWithGroup: UserRelationshipSummary;
+    inClan: UserRelationshipSummary;
+    allTimeWithClan: UserRelationshipSummary;
   };
 }

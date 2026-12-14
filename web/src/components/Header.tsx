@@ -6,7 +6,7 @@ import { AvatarChip } from './AvatarChip';
 export function Header() {
   const { user, openAuthModal, logout } = useAuth();
   const location = useLocation();
-  const inGroups = location.pathname.startsWith('/groups') || location.pathname.startsWith('/group/');
+  const inClans = location.pathname.startsWith('/clans') || location.pathname.startsWith('/clan/');
 
   return (
     <header className="nav-wrap">
@@ -23,16 +23,16 @@ export function Header() {
             <div className="nav-links" aria-label="Sections">
               <Link
                 to="/"
-                className={`nav-link-pill ${!inGroups ? 'active' : ''}`}
+                className={`nav-link-pill ${!inClans ? 'active' : ''}`}
               >
                 Leagues
               </Link>
               <Link
-                to="/groups"
-                id="nav-groups-link"
-                className={`nav-link-pill ${inGroups ? 'active' : ''}`}
+                to="/clans"
+                id="nav-clans-link"
+                className={`nav-link-pill ${inClans ? 'active' : ''}`}
               >
-                Groups
+                Clans
               </Link>
             </div>
           )}

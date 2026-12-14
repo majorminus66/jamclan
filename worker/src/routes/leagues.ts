@@ -15,8 +15,8 @@ import { computeLeagueLeaderboard } from '../lib/scoring';
 import { getAuthUser, requireAuth } from '../middleware/auth';
 import type {
   AppVariables,
+  ClanRow,
   Env,
-  GroupRow,
   LeagueMemberRow,
   LeagueRow,
   PacingMode,
@@ -41,7 +41,7 @@ function clampInt(value: unknown, fallback: number, min: number, max: number): n
 function serializeLeague(
   row: LeagueRow,
   role: string,
-  extra: { groupName?: string | null; isCompleted?: boolean } = {}
+  extra: { clanName?: string | null; isCompleted?: boolean } = {}
 ) {
   const completedAt = row.completed_at ?? null;
   const isCompleted = extra.isCompleted ?? Boolean(completedAt);
@@ -53,8 +53,8 @@ function serializeLeague(
     hostUserId: row.host_user_id,
     role,
     accentTheme: row.accent_theme,
-    groupId: row.group_id ?? null,
-    groupName: extra.groupName ?? null,
+    clanId: row.group_id ?? null,
+    clanName: extra.clanName ?? null,
     completedAt,
     isCompleted,
     rules: {
@@ -79,7 +79,7 @@ leagues.get('/', async (c) => {
   const user = getAuthUser(c);
 
   const memberLeagues = await c.env.DB.prepare(
-    `SELECT l.*, lm.role, g.name AS group_name
+    `SELECT l.*, lm.role, g.name AS clan_name
      FROM leagues l
      JOIN league_members lm ON lm.league_id = l.id
      LEFT JOIN groups g ON g.id = l.group_id
@@ -87,7 +87,7 @@ leagues.get('/', async (c) => {
      ORDER BY l.created_at DESC`
   )
     .bind(user.id)
-    .all<LeagueRow & { role: string; group_name: string | null }>();
+    .all<LeagueRow & { role: string; clan_name: string | null }>();
 
   const rows = memberLeagues.results ?? [];
   if (rows.length === 0) {
@@ -166,7 +166,7 @@ leagues.get('/', async (c) => {
 
       return {
         ...serializeLeague(league, league.role, {
-          groupName: league.group_name ?? null,
+          clanName: league.clan_name ?? null,
           isCompleted,
         }),
         memberCount: members.length,
@@ -227,33 +227,33 @@ leagues.post('/', async (c) => {
       ? input.accentTheme
       : 'aurora';
 
-  const groupId =
-    typeof input.groupId === 'string' && input.groupId.trim() ? input.groupId.trim() : null;
-  let groupRow: GroupRow | null = null;
-  let groupMembersToInvite: Array<{ user_id: string }> = [];
+  const clanId =
+    typeof input.clanId === 'string' && input.clanId.trim() ? input.clanId.trim() : null;
+  let clanRow: ClanRow | null = null;
+  let clanMembersToInvite: Array<{ user_id: string }> = [];
 
-  if (groupId) {
+  if (clanId) {
     const memberCheck = await c.env.DB.prepare(
       'SELECT role FROM group_members WHERE group_id = ? AND user_id = ?'
     )
-      .bind(groupId, user.id)
+      .bind(clanId, user.id)
       .first<{ role: string }>();
 
     if (!memberCheck) {
-      return c.json({ error: 'You are not a member of that group.' }, 403);
+      return c.json({ error: 'You are not a member of that clan.' }, 403);
     }
 
-    groupRow = await c.env.DB.prepare('SELECT * FROM groups WHERE id = ?')
-      .bind(groupId)
-      .first<GroupRow>();
-    if (!groupRow) {
-      return c.json({ error: 'Group not found.' }, 404);
+    clanRow = await c.env.DB.prepare('SELECT * FROM groups WHERE id = ?')
+      .bind(clanId)
+      .first<ClanRow>();
+    if (!clanRow) {
+      return c.json({ error: 'Clan not found.' }, 404);
     }
 
-    const gmRes = await c.env.DB.prepare('SELECT user_id FROM group_members WHERE group_id = ?')
-      .bind(groupId)
+    const cmRes = await c.env.DB.prepare('SELECT user_id FROM group_members WHERE group_id = ?')
+      .bind(clanId)
       .all<{ user_id: string }>();
-    groupMembersToInvite = gmRes.results ?? [];
+    clanMembersToInvite = cmRes.results ?? [];
   }
 
   const rawStartsAt =
@@ -324,7 +324,7 @@ leagues.post('/', async (c) => {
       votingDurationHours,
       breakBetweenRoundsHours,
       accentTheme,
-      groupId,
+      clanId,
       now
     ),
     c.env.DB.prepare(
@@ -332,12 +332,12 @@ leagues.post('/', async (c) => {
     ).bind(id, user.id, 'host', now),
   ];
 
-  for (const gm of groupMembersToInvite) {
-    if (gm.user_id === user.id) continue;
+  for (const cm of clanMembersToInvite) {
+    if (cm.user_id === user.id) continue;
     statements.push(
       c.env.DB.prepare(
         'INSERT OR IGNORE INTO league_members (league_id, user_id, role, joined_at) VALUES (?, ?, ?, ?)'
-      ).bind(id, gm.user_id, 'member', now)
+      ).bind(id, cm.user_id, 'member', now)
     );
   }
 
@@ -390,7 +390,7 @@ leagues.post('/', async (c) => {
   return c.json(
     {
       league: serializeLeague(created!, 'host', {
-        groupName: groupRow?.name ?? null,
+        clanName: clanRow?.name ?? null,
         isCompleted: false,
       }),
     },
@@ -534,13 +534,13 @@ leagues.get('/:id', async (c) => {
     if (reloaded) refreshedLeague = reloaded;
   }
 
-  let groupInfo: { id: string; name: string; inviteCode: string } | null = null;
+  let clanInfo: { id: string; name: string; inviteCode: string } | null = null;
   if (refreshedLeague.group_id) {
-    const gRow = await c.env.DB.prepare('SELECT id, name, invite_code FROM groups WHERE id = ?')
+    const cRow = await c.env.DB.prepare('SELECT id, name, invite_code FROM groups WHERE id = ?')
       .bind(refreshedLeague.group_id)
       .first<{ id: string; name: string; invite_code: string }>();
-    if (gRow) {
-      groupInfo = { id: gRow.id, name: gRow.name, inviteCode: gRow.invite_code };
+    if (cRow) {
+      clanInfo = { id: cRow.id, name: cRow.name, inviteCode: cRow.invite_code };
     }
   }
 
@@ -579,10 +579,10 @@ leagues.get('/:id', async (c) => {
 
   return c.json({
     league: serializeLeague(refreshedLeague, membership.role, {
-      groupName: groupInfo?.name ?? null,
+      clanName: clanInfo?.name ?? null,
       isCompleted,
     }),
-    group: groupInfo,
+    clan: clanInfo,
     isCompleted,
     completedAt: isCompleted ? refreshedLeague.completed_at ?? null : null,
     members: members.map((m) => ({

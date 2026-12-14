@@ -2,14 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Disc, ListMusic, Plus, Ticket, Trophy, Users } from 'lucide-react';
 import { AvatarChip } from '../components/AvatarChip';
-import { CreateGroupModal } from '../components/CreateGroupModal';
+import { CreateClanModal } from '../components/CreateClanModal';
 import { CreateLeagueModal } from '../components/CreateLeagueModal';
 import { HeroBanner } from '../components/HeroBanner';
 import { JoinLeagueModal } from '../components/JoinLeagueModal';
 import { LeagueCard } from '../components/LeagueCard';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
-import type { GroupListItem, LeagueListItem } from '../lib/types';
+import type { ClanListItem, LeagueListItem } from '../lib/types';
 
 export function HomePage() {
   const { user, loading: authLoading, openAuthModal } = useAuth();
@@ -17,29 +17,29 @@ export function HomePage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [leagues, setLeagues] = useState<LeagueListItem[]>([]);
-  const [groups, setGroups] = useState<GroupListItem[]>([]);
+  const [clans, setClans] = useState<ClanListItem[]>([]);
   const [loadingLeagues, setLoadingLeagues] = useState(false);
   const [error, setError] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
-  const [createGroupOpen, setCreateGroupOpen] = useState(false);
+  const [createClanOpen, setCreateClanOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   const [initialInviteCode, setInitialInviteCode] = useState('');
 
   const loadLeagues = useCallback(async () => {
     if (!user) {
       setLeagues([]);
-      setGroups([]);
+      setClans([]);
       return;
     }
     setLoadingLeagues(true);
     setError('');
     try {
-      const [leagueRes, groupRes] = await Promise.all([
+      const [leagueRes, clanRes] = await Promise.all([
         api.listLeagues(),
-        api.listGroups().catch(() => ({ groups: [] as GroupListItem[] })),
+        api.listClans().catch(() => ({ clans: [] as ClanListItem[] })),
       ]);
       setLeagues(leagueRes.leagues);
-      setGroups(groupRes.groups);
+      setClans(clanRes.clans);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load your leagues.');
     } finally {
@@ -81,7 +81,7 @@ export function HomePage() {
             <div>
               <h2 className="section-title">How Your League Plays Out</h2>
               <p className="section-subtitle">
-                Built for close friend groups — only the host connects Spotify.
+                Built for close-knit clans — only the host connects Spotify.
               </p>
             </div>
           </div>
@@ -177,7 +177,7 @@ export function HomePage() {
                   No leagues yet
                 </h3>
                 <p style={{ margin: '4px 0 12px', maxWidth: 420, color: 'var(--ink-secondary)' }}>
-                  Start a new league for your group chat, or enter an invite code from a friend.
+                  Start a new league for your clan, or enter an invite code from a friend.
                 </p>
                 <div className="row-gap">
                   <button
@@ -207,12 +207,12 @@ export function HomePage() {
             )}
           </section>
 
-          <section aria-label="Friend groups">
+          <section aria-label="Clans">
             <div className="section-header">
               <div>
-                <h2 className="section-title">Your Groups</h2>
+                <h2 className="section-title">Your Clans</h2>
                 <p className="section-subtitle">
-                  Reusable friend crews with lifetime stats, victories, and taste rivals.
+                  Reusable clans with lifetime stats, victories, and taste rivals.
                 </p>
               </div>
 
@@ -220,37 +220,37 @@ export function HomePage() {
                 <button
                   type="button"
                   className="btn btn-neu btn-sm"
-                  onClick={() => setCreateGroupOpen(true)}
+                  onClick={() => setCreateClanOpen(true)}
                 >
                   <Users size={15} />
-                  New Group
+                  New Clan
                 </button>
-                <Link to="/groups" className="btn btn-glass btn-sm">
-                  View All Groups
+                <Link to="/clans" className="btn btn-glass btn-sm">
+                  View All Clans
                   <ArrowRight size={14} />
                 </Link>
               </div>
             </div>
 
-            {groups.length > 0 && (
+            {clans.length > 0 && (
               <div className="leagues-grid">
-                {groups.slice(0, 3).map((g) => (
+                {clans.slice(0, 3).map((c) => (
                   <Link
-                    key={g.id}
-                    to={`/group/${g.id}`}
+                    key={c.id}
+                    to={`/clan/${c.id}`}
                     className="neu-card neu-card-interactive"
                     style={{ padding: 18, gap: 10 }}
                   >
                     <div className="row-between">
-                      <span style={{ fontWeight: 800, fontSize: '1.05rem' }}>{g.name}</span>
+                      <span style={{ fontWeight: 800, fontSize: '1.05rem' }}>{c.name}</span>
                       <span className="phase-pill">
-                        {g.leagueCount} {g.leagueCount === 1 ? 'league' : 'leagues'}
+                        {c.leagueCount} {c.leagueCount === 1 ? 'league' : 'leagues'}
                       </span>
                     </div>
                     <div className="row-between">
                       <div className="row-gap">
                         <div className="avatar-stack">
-                          {g.membersPreview.slice(0, 4).map((m) => (
+                          {c.membersPreview.slice(0, 4).map((m) => (
                             <AvatarChip
                               key={m.userId}
                               name={m.displayName}
@@ -260,11 +260,11 @@ export function HomePage() {
                           ))}
                         </div>
                         <span style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>
-                          {g.memberCount} players
+                          {c.memberCount} players
                         </span>
                       </div>
                       <span className="row-gap" style={{ gap: 4, fontSize: '0.82rem', fontWeight: 700 }}>
-                        Crew stats <ArrowRight size={14} />
+                        Clan stats <ArrowRight size={14} />
                       </span>
                     </div>
                   </Link>
@@ -277,7 +277,7 @@ export function HomePage() {
 
       <CreateLeagueModal
         open={createOpen}
-        groups={groups}
+        clans={clans}
         onClose={() => setCreateOpen(false)}
         onCreated={(leagueId) => {
           setCreateOpen(false);
@@ -285,12 +285,12 @@ export function HomePage() {
         }}
       />
 
-      <CreateGroupModal
-        open={createGroupOpen}
-        onClose={() => setCreateGroupOpen(false)}
-        onCreated={(groupId) => {
-          setCreateGroupOpen(false);
-          navigate(`/group/${groupId}`);
+      <CreateClanModal
+        open={createClanOpen}
+        onClose={() => setCreateClanOpen(false)}
+        onCreated={(clanId) => {
+          setCreateClanOpen(false);
+          navigate(`/clan/${clanId}`);
         }}
       />
 

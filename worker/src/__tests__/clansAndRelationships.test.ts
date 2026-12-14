@@ -3,7 +3,7 @@ import { createApp } from '../index';
 import type { Env } from '../types';
 import { createSqliteD1 } from './sqliteD1';
 
-describe('Live voting results, relationships persistence & groups', () => {
+describe('Live voting results, relationships persistence & clans', () => {
   let app: ReturnType<typeof createApp>;
   let env: Env;
 
@@ -57,7 +57,7 @@ describe('Live voting results, relationships persistence & groups', () => {
     };
   }
 
-  it('reveals anonymized live voting results after voting, tracks persistent fan/critic/ally/enemy across leagues, and powers group stats', async () => {
+  it('reveals anonymized live voting results after voting, tracks persistent fan/critic/ally/enemy across leagues, and powers clan stats', async () => {
     const u1 = await registerUser('maya', 'Maya');
     const u2 = await registerUser('leo', 'Leo');
     const u3 = await registerUser('sam', 'Sam');
@@ -94,25 +94,25 @@ describe('Live voting results, relationships persistence & groups', () => {
       expect(joinRes.status).toBe(200);
     }
 
-    // Create a Group from League 1 right away!
-    const gCreateRes = await api(
-      '/api/groups',
+    // Create a Clan from League 1 right away!
+    const cCreateRes = await api(
+      '/api/clans',
       {
         method: 'POST',
         body: JSON.stringify({
-          name: 'Turntable Crew',
+          name: 'Turntable Clan',
           description: 'Friday night listeners',
           fromLeagueId: l1.id,
         }),
       },
       u1.token
     );
-    expect(gCreateRes.status).toBe(201);
-    const group = gCreateRes.json.group as { id: string; inviteCode: string };
+    expect(cCreateRes.status).toBe(201);
+    const clan = cCreateRes.json.clan as { id: string; inviteCode: string };
 
-    // Verify all 4 users are in the group list
-    const gListU2 = await api('/api/groups', {}, u2.token);
-    expect((gListU2.json.groups as unknown[]).length).toBe(1);
+    // Verify all 4 users are in the clan list
+    const cListU2 = await api('/api/clans', {}, u2.token);
+    expect((cListU2.json.clans as unknown[]).length).toBe(1);
 
     // Get League 1 Round 1
     const l1Detail = await api(`/api/leagues/${l1.id}`, {}, u1.token);
@@ -263,14 +263,14 @@ describe('Live voting results, relationships persistence & groups', () => {
     expect(rels1.thisLeague.greatestCriticOf?.displayName).toBe('Noah');
     expect(rels1.allTime.leaguesCount).toBe(1);
 
-    // Host launches League 2 directly from the Group -> all 4 members auto-enrolled!
+    // Host launches League 2 directly from the Clan -> all 4 members auto-enrolled!
     const l2Res = await api(
       '/api/leagues',
       {
         method: 'POST',
         body: JSON.stringify({
           name: 'Season Two',
-          groupId: group.id,
+          clanId: clan.id,
           songsPerRound: 1,
           pointsPerRound: 10,
           maxPointsPerSong: 6,
@@ -283,8 +283,8 @@ describe('Live voting results, relationships persistence & groups', () => {
       u1.token
     );
     expect(l2Res.status).toBe(201);
-    const l2 = l2Res.json.league as { id: string; groupId: string };
-    expect(l2.groupId).toBe(group.id);
+    const l2 = l2Res.json.league as { id: string; clanId: string };
+    expect(l2.clanId).toBe(clan.id);
 
     const l2Detail = await api(`/api/leagues/${l2.id}`, {}, u2.token);
     expect(l2Detail.status).toBe(200);
@@ -329,13 +329,13 @@ describe('Live voting results, relationships persistence & groups', () => {
     expect(rels2.allTime.topAlly?.displayName).toBe('Leo');
     expect(rels2.allTime.topEnemy?.displayName).toBe('Noah');
 
-    // Check Group Detail stats across both Season One and Season Two
-    const groupDetail = await api(`/api/groups/${group.id}`, {}, u1.token);
-    expect(groupDetail.status).toBe(200);
-    const summary = groupDetail.json.summary as { totalLeagues: number; completedLeagues: number; completedRounds: number };
+    // Check Clan Detail stats across both Season One and Season Two
+    const clanDetail = await api(`/api/clans/${clan.id}`, {}, u1.token);
+    expect(clanDetail.status).toBe(200);
+    const summary = clanDetail.json.summary as { totalLeagues: number; completedLeagues: number; completedRounds: number };
     expect(summary).toEqual({ totalLeagues: 2, completedLeagues: 2, completedRounds: 2 });
 
-    const highlights = groupDetail.json.highlights as {
+    const highlights = clanDetail.json.highlights as {
       mostPoints: { displayName: string; value: number };
       mostLeagueVictories: { displayName: string; value: number };
       mostRoundVictories: { displayName: string; value: number };

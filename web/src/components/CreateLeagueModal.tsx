@@ -3,13 +3,13 @@ import { ListMusic, Plus, Trash2, Users, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
-import type { GroupListItem } from '../lib/types';
+import type { ClanListItem } from '../lib/types';
 import { LeagueRulesFields, type LeagueRulesDraft } from './LeagueRulesFields';
 
 interface CreateLeagueModalProps {
   open: boolean;
-  groups?: GroupListItem[];
-  defaultGroupId?: string | null;
+  clans?: ClanListItem[];
+  defaultClanId?: string | null;
   onClose: () => void;
   onCreated: (leagueId: string) => void;
 }
@@ -47,8 +47,8 @@ function toIsoOrNull(localDateTime: string | undefined): string | null {
 
 export function CreateLeagueModal({
   open,
-  groups = [],
-  defaultGroupId = null,
+  clans = [],
+  defaultClanId = null,
   onClose,
   onCreated,
 }: CreateLeagueModalProps) {
@@ -56,7 +56,7 @@ export function CreateLeagueModal({
   const { spotifySession, connectSpotify } = useAuth();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [groupId, setGroupId] = useState(defaultGroupId ?? '');
+  const [clanId, setClanId] = useState(defaultClanId ?? '');
   const [rulesDraft, setRulesDraft] = useState<LeagueRulesDraft>(DEFAULT_RULES);
   const [rounds, setRounds] = useState<DraftRoundInput[]>([createBlankRound()]);
   const [error, setError] = useState('');
@@ -64,9 +64,9 @@ export function CreateLeagueModal({
 
   useEffect(() => {
     if (open) {
-      setGroupId(defaultGroupId ?? '');
+      setClanId(defaultClanId ?? '');
     }
-  }, [open, defaultGroupId]);
+  }, [open, defaultClanId]);
 
   if (!open) return null;
 
@@ -107,7 +107,7 @@ export function CreateLeagueModal({
       const res = await api.createLeague({
         name,
         description,
-        groupId: groupId || null,
+        clanId: clanId || null,
         songsPerRound: rulesDraft.songsPerRound,
         pointsPerRound: rulesDraft.pointsPerRound,
         maxPointsPerSong: Math.min(rulesDraft.maxPointsPerSong, rulesDraft.pointsPerRound),
@@ -127,7 +127,7 @@ export function CreateLeagueModal({
       showToast(`Created "${res.league.name}"!`, 'success');
       setName('');
       setDescription('');
-      setGroupId(defaultGroupId ?? '');
+      setClanId(defaultClanId ?? '');
       setRulesDraft(DEFAULT_RULES);
       setRounds([createBlankRound()]);
       onCreated(res.league.id);
@@ -138,7 +138,7 @@ export function CreateLeagueModal({
     }
   };
 
-  const selectedGroup = groups.find((g) => g.id === groupId);
+  const selectedClan = clans.find((c) => c.id === clanId);
 
   return (
     <div
@@ -181,31 +181,31 @@ export function CreateLeagueModal({
           </div>
         ) : (
         <form onSubmit={handleSubmit} className="stack-md">
-          {groups.length > 0 && (
+          {clans.length > 0 && (
             <div className="field-group">
-              <label htmlFor="league-group-select" className="field-label">
+              <label htmlFor="league-clan-select" className="field-label">
                 <span className="row-gap" style={{ gap: 6 }}>
                   <Users size={13} />
-                  Group Crew (optional)
+                  Clan (optional)
                 </span>
               </label>
               <select
-                id="league-group-select"
+                id="league-clan-select"
                 className="neu-select"
-                value={groupId}
-                onChange={(e) => setGroupId(e.target.value)}
+                value={clanId}
+                onChange={(e) => setClanId(e.target.value)}
               >
                 <option value="">Standalone League (invite friends manually)</option>
-                {groups.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name} ({g.memberCount} {g.memberCount === 1 ? 'player' : 'players'})
+                {clans.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.memberCount} {c.memberCount === 1 ? 'player' : 'players'})
                   </option>
                 ))}
               </select>
-              {selectedGroup && (
+              {selectedClan && (
                 <span style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)' }}>
-                  Automatically adds all {selectedGroup.memberCount} members of{' '}
-                  <strong>{selectedGroup.name}</strong> and records stats to group history.
+                  Automatically adds all {selectedClan.memberCount} members of{' '}
+                  <strong>{selectedClan.name}</strong> and records stats to clan history.
                 </span>
               )}
             </div>

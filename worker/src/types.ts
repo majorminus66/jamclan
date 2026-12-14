@@ -59,7 +59,7 @@ export interface LeagueRow {
   created_at: string;
 }
 
-export interface GroupRow {
+export interface ClanRow {
   id: string;
   name: string;
   description: string;
@@ -69,7 +69,7 @@ export interface GroupRow {
   created_at: string;
 }
 
-export interface GroupMemberRow {
+export interface ClanMemberRow {
   group_id: string;
   user_id: string;
   role: string;

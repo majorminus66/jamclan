@@ -25,7 +25,7 @@ export function HeroBanner({
       <div className="hero-content">
         <h1 className="hero-wordmark">JamClan</h1>
         <p className="hero-subtitle">
-          Private music leagues for your crew. Drop hidden tracks for each theme, spin one shared
+          Private music leagues for your clan. Drop hidden tracks for each theme, spin one shared
           Spotify playlist, and vote to crown the winner.
         </p>
 

@@ -12,7 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { AvatarChip } from '../components/AvatarChip';
-import { CreateGroupModal } from '../components/CreateGroupModal';
+import { CreateClanModal } from '../components/CreateClanModal';
 import { Leaderboard } from '../components/Leaderboard';
 import { LeagueRulesFields, type LeagueRulesDraft } from '../components/LeagueRulesFields';
 import { RelationshipsPanel } from '../components/RelationshipsPanel';
@@ -63,7 +63,7 @@ export function LeaguePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<LeagueTab>('current');
-  const [saveGroupOpen, setSaveGroupOpen] = useState(false);
+  const [saveClanOpen, setSaveClanOpen] = useState(false);
 
   // New round form
   const [prompt, setPrompt] = useState('');
@@ -231,7 +231,7 @@ export function LeaguePage() {
     );
   }
 
-  const { league, group, isCompleted, members, rounds, leaderboard, myRelationships } = data;
+  const { league, clan, isCompleted, members, rounds, leaderboard, myRelationships } = data;
   const isHost = league.role === 'host';
   const currentRound =
     rounds.find((r) => r.status === 'VOTING' || r.status === 'SUBMITTING') ??
@@ -252,21 +252,21 @@ export function LeaguePage() {
               <ArrowLeft size={15} />
               All Leagues
             </Link>
-            {group ? (
-              <Link to={`/group/${group.id}`} className="btn btn-glass btn-sm">
+            {clan ? (
+              <Link to={`/clan/${clan.id}`} className="btn btn-glass btn-sm">
                 <Users size={14} />
-                Group: {group.name}
+                Clan: {clan.name}
               </Link>
             ) : (
               isHost && (
                 <button
                   type="button"
-                  id="save-crew-group-btn"
+                  id="save-clan-btn"
                   className="btn btn-neu btn-sm"
-                  onClick={() => setSaveGroupOpen(true)}
+                  onClick={() => setSaveClanOpen(true)}
                 >
                   <Users size={14} />
-                  Save Crew as Group
+                  Save as Clan
                 </button>
               )
             )}
@@ -763,14 +763,14 @@ export function LeaguePage() {
         )}
       </div>
 
-      <CreateGroupModal
-        open={saveGroupOpen}
+      <CreateClanModal
+        open={saveClanOpen}
         fromLeagueId={league.id}
-        defaultName={`${league.name} Crew`}
-        onClose={() => setSaveGroupOpen(false)}
-        onCreated={(groupId) => {
-          setSaveGroupOpen(false);
-          navigate(`/group/${groupId}`);
+        defaultName={`${league.name} Clan`}
+        onClose={() => setSaveClanOpen(false)}
+        onCreated={(clanId) => {
+          setSaveClanOpen(false);
+          navigate(`/clan/${clanId}`);
         }}
       />
     </main>

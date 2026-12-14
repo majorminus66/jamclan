@@ -3,13 +3,13 @@ import { Ticket, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { useToast } from '../context/ToastContext';
 
-interface JoinGroupModalProps {
+interface JoinClanModalProps {
   open: boolean;
   onClose: () => void;
-  onJoined: (groupId: string) => void;
+  onJoined: (clanId: string) => void;
 }
 
-export function JoinGroupModal({ open, onClose, onJoined }: JoinGroupModalProps) {
+export function JoinClanModal({ open, onClose, onJoined }: JoinClanModalProps) {
   const { showToast } = useToast();
   const [inviteCode, setInviteCode] = useState('');
   const [error, setError] = useState('');
@@ -22,17 +22,17 @@ export function JoinGroupModal({ open, onClose, onJoined }: JoinGroupModalProps)
     setError('');
     setBusy(true);
     try {
-      const res = await api.joinGroup(inviteCode.trim().toUpperCase());
+      const res = await api.joinClan(inviteCode.trim().toUpperCase());
       showToast(
         res.alreadyMember
-          ? `Already in "${res.group.name}"!`
-          : `Joined group "${res.group.name}"!`,
+          ? `Already in "${res.clan.name}"!`
+          : `Joined clan "${res.clan.name}"!`,
         'success'
       );
       setInviteCode('');
-      onJoined(res.group.id);
+      onJoined(res.clan.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not join group.');
+      setError(err instanceof Error ? err.message : 'Could not join clan.');
     } finally {
       setBusy(false);
     }
@@ -43,14 +43,14 @@ export function JoinGroupModal({ open, onClose, onJoined }: JoinGroupModalProps)
       className="modal-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="join-group-title"
+      aria-labelledby="join-clan-title"
     >
       <div className="modal-card glass-panel-strong">
         <div className="modal-header">
           <div className="row-gap">
             <Ticket size={18} />
-            <h2 id="join-group-title" className="modal-title">
-              Join a Group
+            <h2 id="join-clan-title" className="modal-title">
+              Join a Clan
             </h2>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close modal">
@@ -60,15 +60,15 @@ export function JoinGroupModal({ open, onClose, onJoined }: JoinGroupModalProps)
 
         <form onSubmit={handleSubmit} className="stack-md">
           <div className="field-group">
-            <label htmlFor="group-invite-input" className="field-label">
-              Group Invite Code
+            <label htmlFor="clan-invite-input" className="field-label">
+              Clan Invite Code
             </label>
             <input
-              id="group-invite-input"
+              id="clan-invite-input"
               className="neu-input"
               style={{ textTransform: 'uppercase', letterSpacing: '0.12em', fontWeight: 700 }}
               type="text"
-              placeholder="CREW88"
+              placeholder="CLAN88"
               value={inviteCode}
               onChange={(e) => setInviteCode(e.target.value)}
               maxLength={10}
@@ -80,12 +80,12 @@ export function JoinGroupModal({ open, onClose, onJoined }: JoinGroupModalProps)
 
           <button
             type="submit"
-            id="join-group-submit-btn"
+            id="join-clan-submit-btn"
             className="btn btn-primary"
             disabled={busy}
             style={{ width: '100%' }}
           >
-            {busy ? 'Joining...' : 'Join Group'}
+            {busy ? 'Joining...' : 'Join Clan'}
           </button>
         </form>
       </div>

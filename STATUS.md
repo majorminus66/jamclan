@@ -10,9 +10,9 @@ _Last updated: 2026-12-14_
   - Adjustable upvotes, downvotes (optional/required), and Music League pacing (`Steady`, `Accelerated`, `Speedy`).
   - No round theme suggestions; round notes field is labeled **Subtitle**.
   - **Live Results So Far (`LiveResultsPanel.tsx`):** Anonymized live standings shown after a player votes (submitters and voters hidden until `RESULTS`).
-  - **Tie-Breakers (`scoring.ts`):** Rounds rank by points DESC → positive voter count DESC → highest single vote DESC (shared ranks: 1, 1, 3). League/group standings rank by points DESC → total voters DESC.
+  - **Tie-Breakers (`scoring.ts`):** Rounds rank by points DESC → positive voter count DESC → highest single vote DESC (shared ranks: 1, 1, 3). League/clan standings rank by points DESC → total voters DESC.
   - **Player Relationships (`RelationshipsPanel.tsx`, `relationships.ts`):** Tracks Biggest Fan, Greatest Critic, Taste Ally, and Taste Rival per league and cumulatively across leagues with overlapping players.
-  - **Groups (`GroupsPage.tsx`, `GroupDetailPage.tsx`, `CreateGroupModal.tsx`, `JoinGroupModal.tsx`):** Create a league from a group, save a league's crew as a group, view all groups, and view curated group stats (most points, most downvotes, league victories, round victories).
+  - **Clans (`ClansPage.tsx`, `ClanDetailPage.tsx`, `CreateClanModal.tsx`, `JoinClanModal.tsx`):** Create a league from a clan, save a league as a clan, view all clans, and view curated clan stats (most points, most downvotes, league victories, round victories).
   - **Host Spotify Gate (`CreateLeagueModal.tsx`):** Host must connect Spotify before creating a league; no persistent "Connected to Spotify" pill/card is shown afterward.
   - `"weekly"` removed from all UI copy and metadata.
 - **Backend (`worker/`):** Hono + Cloudflare Workers + D1 SQLite.

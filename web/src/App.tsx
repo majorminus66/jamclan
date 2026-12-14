@@ -4,8 +4,8 @@ import { Header } from './components/Header';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { HomePage } from './pages/HomePage';
-import { GroupsPage } from './pages/GroupsPage';
-import { GroupDetailPage } from './pages/GroupDetailPage';
+import { ClansPage } from './pages/ClansPage';
+import { ClanDetailPage } from './pages/ClanDetailPage';
 import { LeaguePage } from './pages/LeaguePage';
 import { RoundPage } from './pages/RoundPage';
 
@@ -18,8 +18,8 @@ export function App() {
             <Header />
             <Routes>
               <Route path="/" element={<HomePage />} />
-              <Route path="/groups" element={<GroupsPage />} />
-              <Route path="/group/:groupId" element={<GroupDetailPage />} />
+              <Route path="/clans" element={<ClansPage />} />
+              <Route path="/clan/:clanId" element={<ClanDetailPage />} />
               <Route path="/league/:leagueId" element={<LeaguePage />} />
               <Route path="/league/:leagueId/round/:roundId" element={<RoundPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />

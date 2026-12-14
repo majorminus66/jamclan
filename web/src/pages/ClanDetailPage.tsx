@@ -8,25 +8,25 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
 import { phaseLabel } from '../lib/format';
-import type { GroupDetailPayload, GroupListItem } from '../lib/types';
+import type { ClanDetailPayload, ClanListItem } from '../lib/types';
 
-type GroupTab = 'overview' | 'leagues';
+type ClanTab = 'overview' | 'leagues';
 
-export function GroupDetailPage() {
-  const { groupId = '' } = useParams();
+export function ClanDetailPage() {
+  const { clanId = '' } = useParams();
   const { user, openAuthModal } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
-  const [data, setData] = useState<GroupDetailPayload | null>(null);
-  const [allGroups, setAllGroups] = useState<GroupListItem[]>([]);
+  const [data, setData] = useState<ClanDetailPayload | null>(null);
+  const [allClans, setAllClans] = useState<ClanListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState<GroupTab>('overview');
+  const [tab, setTab] = useState<ClanTab>('overview');
   const [createLeagueOpen, setCreateLeagueOpen] = useState(false);
 
-  const loadGroup = useCallback(async () => {
-    if (!user || !groupId) {
+  const loadClan = useCallback(async () => {
+    if (!user || !clanId) {
       setLoading(false);
       return;
     }
@@ -34,33 +34,33 @@ export function GroupDetailPage() {
     setError('');
     try {
       const [detailRes, listRes] = await Promise.all([
-        api.getGroup(groupId),
-        api.listGroups().catch(() => ({ groups: [] as GroupListItem[] })),
+        api.getClan(clanId),
+        api.listClans().catch(() => ({ clans: [] as ClanListItem[] })),
       ]);
       setData(detailRes);
-      setAllGroups(listRes.groups);
+      setAllClans(listRes.clans);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load group.');
+      setError(err instanceof Error ? err.message : 'Failed to load clan.');
     } finally {
       setLoading(false);
     }
-  }, [groupId, user]);
+  }, [clanId, user]);
 
   useEffect(() => {
-    void loadGroup();
-  }, [loadGroup]);
+    void loadClan();
+  }, [loadClan]);
 
   const copyInviteCode = async () => {
     if (!data) return;
-    await navigator.clipboard.writeText(data.group.inviteCode).catch(() => {});
-    showToast(`Copied group invite code: ${data.group.inviteCode}`, 'success');
+    await navigator.clipboard.writeText(data.clan.inviteCode).catch(() => {});
+    showToast(`Copied clan invite code: ${data.clan.inviteCode}`, 'success');
   };
 
   if (!user) {
     return (
       <main className="page-container" style={{ paddingTop: 28 }}>
         <div className="neu-card" style={{ padding: 36, textAlign: 'center', alignItems: 'center' }}>
-          <h1 style={{ margin: 0, fontSize: '1.6rem', fontWeight: 800 }}>Sign in to view this group</h1>
+          <h1 style={{ margin: 0, fontSize: '1.6rem', fontWeight: 800 }}>Sign in to view this clan</h1>
           <button type="button" className="btn btn-primary" style={{ marginTop: 14 }} onClick={openAuthModal}>
             Sign In
           </button>
@@ -73,7 +73,7 @@ export function GroupDetailPage() {
     return (
       <main className="page-container" style={{ paddingTop: 28 }}>
         <div className="neu-card" style={{ padding: 36 }}>
-          Loading group stats...
+          Loading clan stats...
         </div>
       </main>
     );
@@ -83,17 +83,17 @@ export function GroupDetailPage() {
     return (
       <main className="page-container" style={{ paddingTop: 28 }}>
         <div className="stack-md">
-          <Link to="/groups" className="btn btn-neu btn-sm" style={{ alignSelf: 'flex-start' }}>
+          <Link to="/clans" className="btn btn-neu btn-sm" style={{ alignSelf: 'flex-start' }}>
             <ArrowLeft size={15} />
-            All Groups
+            All Clans
           </Link>
-          <div className="error-banner">{error || 'Group not found.'}</div>
+          <div className="error-banner">{error || 'Clan not found.'}</div>
         </div>
       </main>
     );
   }
 
-  const { group, summary, members, highlights, standings, leagues, myRelationships } = data;
+  const { clan, summary, members, highlights, standings, leagues, myRelationships } = data;
 
   const highlightCards = [
     {
@@ -137,24 +137,24 @@ export function GroupDetailPage() {
     <main className="page-container" style={{ paddingTop: 22 }}>
       <div className="stack-lg">
         <div className="row-between">
-          <Link to="/groups" className="btn btn-neu btn-sm">
+          <Link to="/clans" className="btn btn-neu btn-sm">
             <ArrowLeft size={15} />
-            All Groups
+            All Clans
           </Link>
 
           <div className="row-gap">
             <button type="button" className="btn btn-glass btn-sm" onClick={copyInviteCode}>
               <Copy size={14} />
-              Crew Code: <strong style={{ letterSpacing: '0.08em' }}>{group.inviteCode}</strong>
+              Clan Code: <strong style={{ letterSpacing: '0.08em' }}>{clan.inviteCode}</strong>
             </button>
             <button
               type="button"
-              id="group-new-league-btn"
+              id="clan-new-league-btn"
               className="btn btn-primary btn-sm"
               onClick={() => setCreateLeagueOpen(true)}
             >
               <Plus size={15} />
-              Start New League with Crew
+              Start New League with Clan
             </button>
           </div>
         </div>
@@ -163,11 +163,11 @@ export function GroupDetailPage() {
           <div className="row-between" style={{ alignItems: 'flex-start' }}>
             <div>
               <h1 style={{ margin: 0, fontSize: 'clamp(1.7rem, 4vw, 2.35rem)', fontWeight: 800, letterSpacing: '-0.035em' }}>
-                {group.name}
+                {clan.name}
               </h1>
-              {group.description && (
+              {clan.description && (
                 <p style={{ margin: '6px 0 0', color: 'var(--ink-secondary)', maxWidth: 640 }}>
-                  {group.description}
+                  {clan.description}
                 </p>
               )}
             </div>
@@ -210,7 +210,7 @@ export function GroupDetailPage() {
             className={`neu-tab ${tab === 'overview' ? 'active' : ''}`}
             onClick={() => setTab('overview')}
           >
-            Group Stats & Dynamics
+            Clan Stats & Dynamics
           </button>
           <button
             type="button"
@@ -225,7 +225,7 @@ export function GroupDetailPage() {
 
         {tab === 'overview' && (
           <div className="stack-lg">
-            <section className="grid-4" aria-label="Group record holders">
+            <section className="grid-4" aria-label="Clan record holders">
               {highlightCards.map((card) => {
                 const Icon = card.icon;
                 return (
@@ -270,17 +270,17 @@ export function GroupDetailPage() {
             </section>
 
             <RelationshipsPanel
-              title="Your Crew Dynamics"
+              title="Your Clan Dynamics"
               subtitle="Who champions your tracks, who roasts them, and who votes like you."
-              primaryLabel="Group Leagues"
+              primaryLabel="Clan Leagues"
               secondaryLabel="All-Time Together"
-              primary={myRelationships.inGroup}
-              secondary={myRelationships.allTimeWithGroup}
+              primary={myRelationships.inClan}
+              secondary={myRelationships.allTimeWithClan}
             />
 
             <div className="neu-card table-scroll">
               <h3 style={{ margin: '0 0 12px', fontSize: '1.08rem', fontWeight: 800 }}>
-                All-Time Group Standings
+                All-Time Clan Standings
               </h3>
               <table className="standings-table">
                 <thead>
@@ -353,7 +353,7 @@ export function GroupDetailPage() {
             {leagues.length === 0 ? (
               <div className="neu-card" style={{ padding: 32, textAlign: 'center', alignItems: 'center' }}>
                 <p style={{ margin: '0 0 12px', color: 'var(--ink-secondary)' }}>
-                  No leagues played under {group.name} yet.
+                  No leagues played under {clan.name} yet.
                 </p>
                 <button
                   type="button"
@@ -361,7 +361,7 @@ export function GroupDetailPage() {
                   onClick={() => setCreateLeagueOpen(true)}
                 >
                   <Plus size={16} />
-                  Start First Crew League
+                  Start First Clan League
                 </button>
               </div>
             ) : (
@@ -403,8 +403,8 @@ export function GroupDetailPage() {
 
       <CreateLeagueModal
         open={createLeagueOpen}
-        groups={allGroups}
-        defaultGroupId={group.id}
+        clans={allClans}
+        defaultClanId={clan.id}
         onClose={() => setCreateLeagueOpen(false)}
         onCreated={(leagueId) => {
           setCreateLeagueOpen(false);

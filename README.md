@@ -1,10 +1,10 @@
 # JamClan
 
-A \$0-hosted Music League app built for friend groups:
+A \$0-hosted Music League app built for clans:
 
 - **Frontend (GitHub Pages):** Vite + React + TypeScript + Vanilla CSS in [`web/`](./web), styled in minimal **Liquid Glass** with sculpted **neumorphic** league cards and a shifting pink/purple/light-blue aurora hero.
 - **Backend & Database (Cloudflare Workers + D1 SQLite):** Hono API in [`worker/`](./worker) holding server-side anonymity, vote-budget rules, and Spotify Client Credentials search so **every friend can search Spotify by name without needing a Spotify login**.
-- **Single-Host Spotify Playlist Generation:** Only **you** (the league host) connect Spotify via PKCE OAuth (`client_id: 06d21013f8d24f409ce9a3d0236e2a15`) to create a shuffled public round playlist link (`POST /v1/me/playlists` + `POST /v1/playlists/{id}/items`) for the entire group.
+- **Single-Host Spotify Playlist Generation:** Only **you** (the league host) connect Spotify via PKCE OAuth (`client_id: 06d21013f8d24f409ce9a3d0236e2a15`) to create a shuffled public round playlist link (`POST /v1/me/playlists` + `POST /v1/playlists/{id}/items`) for the entire clan.
 
 ---
 

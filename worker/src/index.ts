@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { syncAllDueRounds } from './lib/deadlines';
 import authRoutes from './routes/auth';
-import groupRoutes from './routes/groups';
+import clanRoutes from './routes/clans';
 import leagueRoutes from './routes/leagues';
 import roundRoutes from './routes/rounds';
 import spotifyRoutes from './routes/spotify';
@@ -53,7 +53,7 @@ export function createApp() {
 
   app.route('/api/auth', authRoutes);
   app.route('/api/spotify', spotifyRoutes);
-  app.route('/api/groups', groupRoutes);
+  app.route('/api/clans', clanRoutes);
   app.route('/api/leagues', leagueRoutes);
   app.route('/api', roundRoutes);
   app.route('/api/rounds', submissionRoutes);
