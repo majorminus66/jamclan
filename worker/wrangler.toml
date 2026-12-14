@@ -10,7 +10,7 @@ migrations_dir = "migrations"
 
 [vars]
 SPOTIFY_CLIENT_ID = "06d21013f8d24f409ce9a3d0236e2a15"
-GOOGLE_CLIENT_ID = ""
+GOOGLE_CLIENT_ID = "958351676779-qe62i037fokcoi59qlihkabjhaieqnp0.apps.googleusercontent.com"
 ALLOWED_ORIGINS = "https://majorminus66.github.io,http://127.0.0.1:5173"
 
 [triggers]
