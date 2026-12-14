@@ -1,0 +1,74 @@
+:root {
+  /* Porcelain light canvas & ink */
+  --bg-canvas: #eef1f7;
+  --bg-surface: #eef1f7;
+  --bg-surface-hi: #f4f7fc;
+  --bg-surface-lo: #e5e9f2;
+  --ink-primary: #171928;
+  --ink-secondary: #535b73;
+  --ink-muted: #7f879e;
+
+  /* Shifting aurora palette (pink, purple, light blue) */
+  --aurora-pink: #f48fc3;
+  --aurora-purple: #b294f6;
+  --aurora-blue: #84cefa;
+  --aurora-gradient: linear-gradient(120deg, #f48fc3 0%, #b294f6 52%, #84cefa 100%);
+  --aurora-gradient-soft: linear-gradient(
+    120deg,
+    rgba(244, 143, 195, 0.24) 0%,
+    rgba(178, 148, 246, 0.24) 52%,
+    rgba(132, 206, 250, 0.26) 100%
+  );
+
+  /* Semantic accents */
+  --accent-indigo: #5561e6;
+  --accent-spotify: #1db954;
+  --accent-rose: #d94c8a;
+  --accent-amber: #c27b14;
+  --accent-sky: #2587c9;
+  --accent-danger: #d1435b;
+
+  /* Neumorphic depth system */
+  --neu-shadow:
+    -9px -9px 20px rgba(255, 255, 255, 0.92),
+    10px 12px 24px rgba(164, 175, 200, 0.52),
+    inset 1px 1px 1px rgba(255, 255, 255, 0.85);
+  --neu-shadow-hover:
+    -12px -12px 24px rgba(255, 255, 255, 0.96),
+    14px 18px 34px rgba(154, 166, 194, 0.56),
+    inset 1px 1px 2px rgba(255, 255, 255, 0.92);
+  --neu-shadow-sm:
+    -5px -5px 11px rgba(255, 255, 255, 0.9),
+    6px 6px 14px rgba(164, 175, 200, 0.48),
+    inset 1px 1px 1px rgba(255, 255, 255, 0.85);
+  --neu-inset:
+    inset 4px 4px 9px rgba(166, 177, 201, 0.52),
+    inset -4px -4px 9px rgba(255, 255, 255, 0.92);
+  --neu-inset-sm:
+    inset 2px 2px 5px rgba(166, 177, 201, 0.45),
+    inset -2px -2px 5px rgba(255, 255, 255, 0.88);
+
+  /* Liquid Glass surfaces */
+  --glass-bg: rgba(255, 255, 255, 0.58);
+  --glass-bg-strong: rgba(255, 255, 255, 0.76);
+  --glass-border: rgba(255, 255, 255, 0.82);
+  --glass-border-outer: rgba(26, 33, 56, 0.06);
+  --glass-blur: blur(22px) saturate(170%);
+  --glass-shadow:
+    0 18px 42px rgba(34, 43, 69, 0.08),
+    0 2px 8px rgba(34, 43, 69, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+
+  /* Typography */
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Radii */
+  --radius-xl: 30px;
+  --radius-lg: 22px;
+  --radius-md: 15px;
+  --radius-sm: 11px;
+  --radius-pill: 999px;
+
+  /* Motion */
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}

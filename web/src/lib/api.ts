@@ -1,0 +1,305 @@
+import { API_BASE_URL } from './config';
+import type {
+  DeadlineMode,
+  GroupDetailPayload,
+  GroupListItem,
+  LeagueDetailPayload,
+  LeagueListItem,
+  LeagueRules,
+  RoundDetail,
+  RoundStatus,
+  RoundWorkspacePayload,
+  ScheduleApplyScope,
+  SpotifyTrackSummary,
+  User,
+  VoteEntry,
+} from './types';
+
+const TOKEN_STORAGE_KEY = 'jamclan_auth_token';
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+export function getAuthToken(): string | null {
+  return localStorage.getItem(TOKEN_STORAGE_KEY);
+}
+
+export function setAuthToken(token: string | null): void {
+  if (token) {
+    localStorage.setItem(TOKEN_STORAGE_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = getAuthToken();
+  const headers = new Headers(init.headers);
+  if (init.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const res = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers,
+  });
+
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok) {
+    const msg = typeof data.error === 'string' ? data.error : `Request failed (${res.status})`;
+    throw new ApiError(msg, res.status);
+  }
+
+  return data as T;
+}
+
+export const api = {
+  health() {
+    return request<{
+      ok: boolean;
+      service: string;
+      spotifyClientId: string | null;
+      spotifySearchConfigured: boolean;
+      googleClientId: string | null;
+      googleAuthConfigured: boolean;
+    }>('/api/health');
+  },
+
+  // Auth
+  loginWithGoogle(credential: string) {
+    return request<{ token: string; user: User }>('/api/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
+    });
+  },
+  register(input: { username: string; displayName: string; password: string }) {
+    return request<{ token: string; user: User }>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+  login(input: { username: string; password: string }) {
+    return request<{ token: string; user: User }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+  me() {
+    return request<{ user: User }>('/api/auth/me');
+  },
+  updateProfile(input: { displayName?: string; avatarHue?: number }) {
+    return request<{ user: User }>('/api/auth/me', {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+
+  // Groups
+  listGroups() {
+    return request<{ groups: GroupListItem[] }>('/api/groups');
+  },
+  createGroup(input: {
+    name: string;
+    description?: string;
+    accentTheme?: string;
+    fromLeagueId?: string;
+  }) {
+    return request<{ group: GroupDetailPayload['group'] }>('/api/groups', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+  joinGroup(inviteCode: string) {
+    return request<{ group: GroupDetailPayload['group']; alreadyMember: boolean }>(
+      '/api/groups/join',
+      {
+        method: 'POST',
+        body: JSON.stringify({ inviteCode }),
+      }
+    );
+  },
+  getGroup(groupId: string) {
+    return request<GroupDetailPayload>(`/api/groups/${encodeURIComponent(groupId)}`);
+  },
+  updateGroup(groupId: string, input: { name?: string; description?: string }) {
+    return request<{ group: GroupDetailPayload['group'] }>(
+      `/api/groups/${encodeURIComponent(groupId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      }
+    );
+  },
+
+  // Leagues
+  listLeagues() {
+    return request<{ leagues: LeagueListItem[] }>('/api/leagues');
+  },
+  createLeague(
+    input: {
+      name: string;
+      description?: string;
+      accentTheme?: string;
+      groupId?: string | null;
+      deadlineMode?: DeadlineMode;
+      submissionDurationHours?: number;
+      votingDurationHours?: number;
+      breakBetweenRoundsHours?: number;
+      firstRoundStartsAt?: string | null;
+      rounds?: Array<{ prompt: string; description?: string }>;
+    } & Partial<LeagueRules>
+  ) {
+    return request<{ league: LeagueDetailPayload['league'] }>('/api/leagues', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+  joinLeague(inviteCode: string) {
+    return request<{ league: LeagueDetailPayload['league']; alreadyMember: boolean }>(
+      '/api/leagues/join',
+      {
+        method: 'POST',
+        body: JSON.stringify({ inviteCode }),
+      }
+    );
+  },
+  getLeague(leagueId: string) {
+    return request<LeagueDetailPayload>(`/api/leagues/${encodeURIComponent(leagueId)}`);
+  },
+  updateLeague(
+    leagueId: string,
+    input: Partial<
+      {
+        name: string;
+        description: string;
+        accentTheme: string;
+        deadlineMode: DeadlineMode;
+        submissionDurationHours: number;
+        votingDurationHours: number;
+        breakBetweenRoundsHours: number;
+        scheduleApplyScope: ScheduleApplyScope;
+      } & LeagueRules
+    >
+  ) {
+    return request<{ league: LeagueDetailPayload['league'] }>(
+      `/api/leagues/${encodeURIComponent(leagueId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      }
+    );
+  },
+
+  // Rounds
+  createRound(
+    leagueId: string,
+    input: {
+      prompt: string;
+      description?: string;
+      opensAt?: string | null;
+      submissionDeadline?: string | null;
+      votingDeadline?: string | null;
+      status?: 'DRAFT' | 'SUBMITTING';
+    }
+  ) {
+    return request<{ round: RoundDetail }>(
+      `/api/leagues/${encodeURIComponent(leagueId)}/rounds`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }
+    );
+  },
+  getRound(roundId: string) {
+    return request<RoundWorkspacePayload>(`/api/rounds/${encodeURIComponent(roundId)}`);
+  },
+  updateRound(
+    roundId: string,
+    input: Partial<{
+      prompt: string;
+      description: string;
+      status: RoundStatus;
+      opensAt: string | null;
+      submissionDeadline: string | null;
+      votingDeadline: string | null;
+      spotifyPlaylistId: string | null;
+      spotifyPlaylistUrl: string | null;
+    }>
+  ) {
+    return request<{ round: RoundDetail }>(`/api/rounds/${encodeURIComponent(roundId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+
+  // Submissions
+  upsertSubmission(
+    roundId: string,
+    input: {
+      slotIndex: number;
+      spotifyTrackId: string;
+      trackName: string;
+      artistNames: string;
+      albumName: string;
+      albumArtUrl: string;
+      durationMs: number;
+      spotifyUrl: string;
+      note: string;
+    }
+  ) {
+    return request<{ submission: unknown; autoAdvancedTo?: RoundStatus | null }>(
+      `/api/rounds/${encodeURIComponent(roundId)}/submission`,
+      {
+        method: 'PUT',
+        body: JSON.stringify(input),
+      }
+    );
+  },
+  deleteSubmission(roundId: string, slotIndex: number) {
+    return request<{ ok: boolean }>(
+      `/api/rounds/${encodeURIComponent(roundId)}/submission/${slotIndex}`,
+      {
+        method: 'DELETE',
+      }
+    );
+  },
+
+  // Votes
+  submitVotes(roundId: string, votes: VoteEntry[]) {
+    return request<{
+      ok: boolean;
+      effectivePointBudget: number;
+      effectiveDownvoteBudget: number;
+      votes: VoteEntry[];
+      autoAdvancedTo?: RoundStatus | null;
+      nextRoundOpenedId?: string | null;
+    }>(
+      `/api/rounds/${encodeURIComponent(roundId)}/votes`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ votes }),
+      }
+    );
+  },
+
+  // Spotify proxy
+  searchSpotify(query: string) {
+    return request<{ configured: boolean; tracks: SpotifyTrackSummary[]; warning?: string }>(
+      `/api/spotify/search?q=${encodeURIComponent(query)}`
+    );
+  },
+  resolveSpotifyTrack(input: string) {
+    return request<{ track: SpotifyTrackSummary }>(
+      `/api/spotify/resolve?input=${encodeURIComponent(input)}`
+    );
+  },
+};

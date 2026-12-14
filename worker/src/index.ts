@@ -1,0 +1,79 @@
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import { syncAllDueRounds } from './lib/deadlines';
+import authRoutes from './routes/auth';
+import groupRoutes from './routes/groups';
+import leagueRoutes from './routes/leagues';
+import roundRoutes from './routes/rounds';
+import spotifyRoutes from './routes/spotify';
+import submissionRoutes from './routes/submissions';
+import voteRoutes from './routes/votes';
+import type { AppVariables, Env } from './types';
+
+export function createApp() {
+  const app = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+
+  app.use('/api/*', async (c, next) => {
+    const allowedRaw = c.env?.ALLOWED_ORIGINS ?? '';
+    const allowedList = allowedRaw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const corsMiddleware = cors({
+      origin: (origin) => {
+        if (!origin) return '*';
+        if (
+          origin.startsWith('http://127.0.0.1:') ||
+          origin.startsWith('http://localhost:') ||
+          allowedList.includes(origin)
+        ) {
+          return origin;
+        }
+        return allowedList[0] ?? origin;
+      },
+      allowHeaders: ['Content-Type', 'Authorization'],
+      allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      maxAge: 86400,
+    });
+    return corsMiddleware(c, next);
+  });
+
+  app.get('/api/health', (c) => {
+    const googleClientId = c.env?.GOOGLE_CLIENT_ID?.trim() || null;
+    return c.json({
+      ok: true,
+      service: 'jamclan-api',
+      spotifyClientId: c.env?.SPOTIFY_CLIENT_ID ?? null,
+      spotifySearchConfigured: Boolean(c.env?.SPOTIFY_CLIENT_SECRET?.trim()),
+      googleClientId,
+      googleAuthConfigured: Boolean(googleClientId),
+    });
+  });
+
+  app.route('/api/auth', authRoutes);
+  app.route('/api/spotify', spotifyRoutes);
+  app.route('/api/groups', groupRoutes);
+  app.route('/api/leagues', leagueRoutes);
+  app.route('/api', roundRoutes);
+  app.route('/api/rounds', submissionRoutes);
+  app.route('/api/rounds', voteRoutes);
+
+  app.notFound((c) => c.json({ error: 'Endpoint not found.' }, 404));
+
+  app.onError((err, c) => {
+    console.error('Unhandled worker error:', err);
+    return c.json({ error: err.message || 'Internal server error.' }, 500);
+  });
+
+  return app;
+}
+
+const app = createApp();
+
+export default {
+  fetch: app.fetch,
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(syncAllDueRounds(env.DB));
+  },
+};

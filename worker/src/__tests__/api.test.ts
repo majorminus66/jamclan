@@ -1,0 +1,283 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../index';
+import type { Env } from '../types';
+import { createSqliteD1 } from './sqliteD1';
+
+export { createSqliteD1 };
+
+describe('JamClan API end-to-end flow', () => {
+  let app: ReturnType<typeof createApp>;
+  let env: Env;
+
+  beforeEach(() => {
+    app = createApp();
+    env = {
+      DB: createSqliteD1(),
+      JWT_SECRET: 'test-jwt-secret',
+      SPOTIFY_CLIENT_ID: '06d21013f8d24f409ce9a3d0236e2a15',
+      ALLOWED_ORIGINS: 'http://127.0.0.1:5173',
+    };
+  });
+
+  async function api(path: string, init: RequestInit = {}, token?: string) {
+    const headers = new Headers(init.headers);
+    if (!headers.has('Content-Type') && init.body) {
+      headers.set('Content-Type', 'application/json');
+    }
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+    const req = new Request(`http://127.0.0.1:8787${path}`, { ...init, headers });
+    const res = await app.fetch(req, env);
+    const json = (await res.json()) as Record<string, unknown>;
+    return { status: res.status, json };
+  }
+
+  it('runs a complete league lifecycle while enforcing anonymity and vote rules', async () => {
+    // 1. Register 3 players
+    const u1 = await api('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'maya', displayName: 'Maya Lin', password: 'secret1' }),
+    });
+    expect(u1.status).toBe(201);
+    const token1 = u1.json.token as string;
+
+    const u2 = await api('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'leo', displayName: 'Leo Vance', password: 'secret2' }),
+    });
+    const token2 = u2.json.token as string;
+
+    const u3 = await api('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'sam', displayName: 'Samira K', password: 'secret3' }),
+    });
+    const token3 = u3.json.token as string;
+
+    // 2. Host creates a league
+    const createRes = await api(
+      '/api/leagues',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'Night Owl Vinyl',
+          description: 'Track showdown',
+          songsPerRound: 1,
+          pointsPerRound: 10,
+          maxPointsPerSong: 5,
+          downvotesPerRound: 1,
+          deadlineMode: 'steady',
+        }),
+      },
+      token1
+    );
+    expect(createRes.status).toBe(201);
+    const league = createRes.json.league as { id: string; inviteCode: string };
+
+    // 3. Friends join via invite code
+    const j2 = await api(
+      '/api/leagues/join',
+      { method: 'POST', body: JSON.stringify({ inviteCode: league.inviteCode }) },
+      token2
+    );
+    expect(j2.status).toBe(200);
+    await api(
+      '/api/leagues/join',
+      { method: 'POST', body: JSON.stringify({ inviteCode: league.inviteCode }) },
+      token3
+    );
+
+    // 4. Host creates Round 1
+    const rRes = await api(
+      `/api/leagues/${league.id}/rounds`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          prompt: 'Songs for 2 AM rain',
+          description: 'Moody synths or acoustic gems',
+        }),
+      },
+      token1
+    );
+    expect(rRes.status).toBe(201);
+    const round = rRes.json.round as { id: string };
+
+    // 5. Submit tracks
+    const sub1 = await api(
+      `/api/rounds/${round.id}/submission`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({
+          slotIndex: 0,
+          spotifyTrackId: '4uLU6hMCjMI75M1A2tKUQC',
+          trackName: 'Never Gonna Give You Up',
+          artistNames: 'Rick Astley',
+          note: 'Trust the process',
+        }),
+      },
+      token1
+    );
+    expect(sub1.status).toBe(200);
+
+    // Duplicate track in same round should return 409
+    const dupRes = await api(
+      `/api/rounds/${round.id}/submission`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({
+          slotIndex: 0,
+          spotifyTrackId: '4uLU6hMCjMI75M1A2tKUQC',
+          trackName: 'Never Gonna Give You Up',
+          artistNames: 'Rick Astley',
+        }),
+      },
+      token2
+    );
+    expect(dupRes.status).toBe(409);
+
+    const sub2 = await api(
+      `/api/rounds/${round.id}/submission`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({
+          slotIndex: 0,
+          spotifyTrackId: '7MXVkk9YMctZqd1Srtv4MB',
+          trackName: 'Starboy',
+          artistNames: 'The Weeknd',
+        }),
+      },
+      token2
+    );
+    expect(sub2.status).toBe(200);
+
+    const sub3 = await api(
+      `/api/rounds/${round.id}/submission`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({
+          slotIndex: 0,
+          spotifyTrackId: '0VjIjW4GlUZAMYd2vXMi3b',
+          trackName: 'Blinding Lights',
+          artistNames: 'The Weeknd',
+        }),
+      },
+      token3
+    );
+    expect(sub3.status).toBe(200);
+
+    // During SUBMITTING, user2 must NOT see user1's track
+    const submittingView = await api(`/api/rounds/${round.id}`, {}, token2);
+    expect(submittingView.json.ballotTracks).toEqual([]);
+    expect((submittingView.json.mySubmissions as unknown[]).length).toBe(1);
+
+    // 6. Host transitions to VOTING
+    const toVoting = await api(
+      `/api/rounds/${round.id}`,
+      { method: 'PATCH', body: JSON.stringify({ status: 'VOTING' }) },
+      token1
+    );
+    expect(toVoting.status).toBe(200);
+
+    // Verify VOTING hides submitter identity (`userId` / `user_id` absent)
+    const voteView1 = await api(`/api/rounds/${round.id}`, {}, token1);
+    const ballot = voteView1.json.ballotTracks as Array<Record<string, unknown>>;
+    expect(ballot).toHaveLength(3);
+    for (const track of ballot) {
+      expect(track.userId).toBeUndefined();
+      expect(track.user_id).toBeUndefined();
+      expect(typeof track.isOwnSubmission).toBe('boolean');
+    }
+    expect(voteView1.json.effectivePointBudget).toBe(10);
+
+    // Find own vs other tracks for token1
+    const ownTrack = ballot.find((t) => t.isOwnSubmission === true)!;
+    const otherTracks = ballot.filter((t) => t.isOwnSubmission === false);
+
+    // Voting for own track must fail
+    const selfVote = await api(
+      `/api/rounds/${round.id}/votes`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({
+          votes: [
+            { submissionId: ownTrack.id, points: 5 },
+            { submissionId: otherTracks[0].id, points: 5 },
+          ],
+        }),
+      },
+      token1
+    );
+    expect(selfVote.status).toBe(400);
+
+    // Valid votes from all 3 users
+    const vote1 = await api(
+      `/api/rounds/${round.id}/votes`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({
+          votes: [
+            { submissionId: otherTracks[0].id, points: 5, comment: 'Top tier' },
+            { submissionId: otherTracks[1].id, points: 5 },
+          ],
+        }),
+      },
+      token1
+    );
+    expect(vote1.status).toBe(200);
+
+    const voteView2 = await api(`/api/rounds/${round.id}`, {}, token2);
+    const others2 = (voteView2.json.ballotTracks as Array<Record<string, unknown>>).filter(
+      (t) => !t.isOwnSubmission
+    );
+    await api(
+      `/api/rounds/${round.id}/votes`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({
+          votes: [
+            { submissionId: others2[0].id, points: 5 },
+            { submissionId: others2[1].id, points: 5 },
+          ],
+        }),
+      },
+      token2
+    );
+
+    const voteView3 = await api(`/api/rounds/${round.id}`, {}, token3);
+    const others3 = (voteView3.json.ballotTracks as Array<Record<string, unknown>>).filter(
+      (t) => !t.isOwnSubmission
+    );
+    await api(
+      `/api/rounds/${round.id}/votes`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({
+          votes: [
+            { submissionId: others3[0].id, points: 5 },
+            { submissionId: others3[1].id, points: 5 },
+          ],
+        }),
+      },
+      token3
+    );
+
+    // 7. Reveal RESULTS
+    const toResults = await api(
+      `/api/rounds/${round.id}`,
+      { method: 'PATCH', body: JSON.stringify({ status: 'RESULTS' }) },
+      token1
+    );
+    expect(toResults.status).toBe(200);
+
+    const resultsView = await api(`/api/rounds/${round.id}`, {}, token1);
+    const results = resultsView.json.results as Array<{ totalPoints: number; submitterDisplayName: string }>;
+    expect(results).toHaveLength(3);
+    expect(results[0].totalPoints).toBe(10);
+    expect(results[0].submitterDisplayName).toBeTruthy();
+
+    // Check league leaderboard updated
+    const leagueDetail = await api(`/api/leagues/${league.id}`, {}, token1);
+    const lb = leagueDetail.json.leaderboard as { standings: Array<{ totalPoints: number }> };
+    expect(lb.standings.every((s) => s.totalPoints === 10)).toBe(true);
+  });
+});

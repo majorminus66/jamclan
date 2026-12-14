@@ -1,0 +1,17 @@
+name = "jamclan-api"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "jamclan-db"
+database_id = "local-dev-db"
+migrations_dir = "migrations"
+
+[vars]
+SPOTIFY_CLIENT_ID = "06d21013f8d24f409ce9a3d0236e2a15"
+GOOGLE_CLIENT_ID = ""
+ALLOWED_ORIGINS = "https://majorminus66.github.io,http://127.0.0.1:5173"
+
+[triggers]
+crons = ["*/15 * * * *"]
