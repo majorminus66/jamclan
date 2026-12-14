@@ -1,3 +1,8 @@
+---
+trigger: model_decision
+description: JamClan UI guidelines covering the neumorphic depth system, zero-overflow mobile/desktop containment rules, and frontend verification steps. Apply whenever adding, editing, or reviewing frontend UI, CSS, or React components in web/src/.
+---
+
 # JamClan Agent Guidelines — UI Depth, Buttons & Containment
 
 Every frontend change in `web/src/` MUST follow these UI rules. Design tokens live in `web/src/styles/tokens.css` and component styles live in `web/src/styles/components.css`.
