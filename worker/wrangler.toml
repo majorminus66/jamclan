@@ -5,7 +5,7 @@ compatibility_date = "2026-01-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "jamclan-db"
-database_id = "local-dev-db"
+database_id = "a8831711-1de7-4e04-985a-c50fbfe6cf51"
 migrations_dir = "migrations"
 
 [vars]
