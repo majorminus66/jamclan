@@ -400,7 +400,7 @@ export function LeagueRulesFields({
       </div>
 
       {showKickoffPicker && (
-        <div className="neu-inset stack-sm" style={{ padding: 14 }}>
+        <div className="toggle-card">
           <label htmlFor={`${idPrefix}-kickoff-toggle`} className="row-gap" style={{ cursor: 'pointer' }}>
             <input
               id={`${idPrefix}-kickoff-toggle`}
@@ -420,7 +420,7 @@ export function LeagueRulesFields({
                 }
               }}
             />
-            <span className="toggle-title">Schedule future League Kickoff</span>
+            <span className="toggle-title">Schedule future league kickoff</span>
           </label>
           {kickoffScheduled ? (
             <div className="field-group">

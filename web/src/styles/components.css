@@ -1368,7 +1368,8 @@
   color: var(--ink-secondary);
 }
 
-.round-draft-card {
+.round-draft-card,
+.toggle-card {
   padding: 14px;
   display: flex;
   flex-direction: column;
