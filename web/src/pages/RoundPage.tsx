@@ -206,6 +206,7 @@ export function RoundPage() {
   const {
     league,
     round,
+    blockingRound,
     memberStatus,
     mySubmissions,
     ballotTracks,
@@ -336,8 +337,14 @@ export function RoundPage() {
                 {round.status === 'DRAFT' && (
                   <button
                     type="button"
+                    id="host-open-submissions-btn"
                     className="btn btn-primary btn-sm"
-                    disabled={phaseBusy}
+                    disabled={phaseBusy || Boolean(blockingRound)}
+                    title={
+                      blockingRound
+                        ? `Round ${blockingRound.roundNumber} must complete before opening this round.`
+                        : undefined
+                    }
                     onClick={() => void handleTransition('SUBMITTING')}
                   >
                     Open Submissions
@@ -467,9 +474,11 @@ export function RoundPage() {
         {round.status === 'DRAFT' && (
           <div className="neu-card" style={{ padding: 32, textAlign: 'center' }}>
             <p style={{ margin: 0, color: 'var(--ink-secondary)' }}>
-              {round.opensAt
-                ? `Scheduled to open ${formatDeadline(round.opensAt)} (${formatTimeRemaining(round.opensAt)}).`
-                : 'This round is still a draft. The host will open submissions shortly.'}
+              {blockingRound
+                ? `Round ${blockingRound.roundNumber} (${phaseLabel(blockingRound.status)}) must complete before this round can open for submissions.`
+                : round.opensAt
+                  ? `Scheduled to open ${formatDeadline(round.opensAt)} (${formatTimeRemaining(round.opensAt)}).`
+                  : 'This round is queued and waiting for submissions to open.'}
             </p>
           </div>
         )}

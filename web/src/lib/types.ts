@@ -337,6 +337,11 @@ export interface RoundWorkspacePayload {
     deadlines: LeagueDeadlines;
   };
   round: RoundDetail;
+  blockingRound?: {
+    id: string;
+    roundNumber: number;
+    status: RoundStatus;
+  } | null;
   memberStatus: MemberRoundStatus[];
   mySubmissions: SubmissionItem[];
   ballotTracks: BallotTrack[];

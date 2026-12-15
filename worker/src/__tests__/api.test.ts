@@ -330,4 +330,172 @@ describe('JamClan API end-to-end flow', () => {
     const lb = leagueDetail.json.leaderboard as { standings: Array<{ totalPoints: number }> };
     expect(lb.standings.every((s) => s.totalPoints === 10)).toBe(true);
   });
+
+  it('prevents anyone (including host) from opening future rounds until the current round completes', async () => {
+    const u1 = await api('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'host1', displayName: 'Host One', password: 'secret1' }),
+    });
+    const hostToken = u1.json.token as string;
+
+    const u2 = await api('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'player2', displayName: 'Player Two', password: 'secret2' }),
+    });
+    const memberToken = u2.json.token as string;
+
+    const createRes = await api(
+      '/api/leagues',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'Sequential Rounds League',
+          deadlineMode: 'steady',
+          rounds: [
+            { prompt: 'Round 1 Prompt' },
+            { prompt: 'Round 2 Prompt' },
+          ],
+        }),
+      },
+      hostToken
+    );
+    expect(createRes.status).toBe(201);
+    const league = createRes.json.league as { id: string; inviteCode: string };
+
+    await api(
+      '/api/leagues/join',
+      { method: 'POST', body: JSON.stringify({ inviteCode: league.inviteCode }) },
+      memberToken
+    );
+
+    const detail = await api(`/api/leagues/${league.id}`, {}, hostToken);
+    const roundsList = detail.json.rounds as Array<{ id: string; roundNumber: number; status: string }>;
+    const round1 = roundsList.find((r) => r.roundNumber === 1)!;
+    const round2 = roundsList.find((r) => r.roundNumber === 2)!;
+    expect(round1.status).toBe('SUBMITTING');
+    expect(round2.status).toBe('DRAFT');
+
+    // Member cannot open Round 2
+    const memberOpen = await api(
+      `/api/rounds/${round2.id}`,
+      { method: 'PATCH', body: JSON.stringify({ status: 'SUBMITTING' }) },
+      memberToken
+    );
+    expect(memberOpen.status).toBe(403);
+
+    // Host cannot open Round 2 while Round 1 is SUBMITTING
+    const round2ViewSub = await api(`/api/rounds/${round2.id}`, {}, hostToken);
+    expect(round2ViewSub.json.blockingRound).toEqual({
+      id: round1.id,
+      roundNumber: 1,
+      status: 'SUBMITTING',
+    });
+
+    const hostOpenWhileSub = await api(
+      `/api/rounds/${round2.id}`,
+      { method: 'PATCH', body: JSON.stringify({ status: 'SUBMITTING' }) },
+      hostToken
+    );
+    expect(hostOpenWhileSub.status).toBe(409);
+    expect(String(hostOpenWhileSub.json.error)).toMatch(/accepting submissions/i);
+
+    // Submit a track and move Round 1 to VOTING
+    await api(
+      `/api/rounds/${round1.id}/submission`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({
+          slotIndex: 0,
+          spotifyTrackId: '4uLU6hMCjMI75M1A2tKUQC',
+          trackName: 'Never Gonna Give You Up',
+          artistNames: 'Rick Astley',
+        }),
+      },
+      hostToken
+    );
+    const toVoting = await api(
+      `/api/rounds/${round1.id}`,
+      { method: 'PATCH', body: JSON.stringify({ status: 'VOTING' }) },
+      hostToken
+    );
+    expect(toVoting.status).toBe(200);
+
+    // Host cannot open Round 2 while Round 1 is VOTING
+    const round2ViewVote = await api(`/api/rounds/${round2.id}`, {}, hostToken);
+    expect(round2ViewVote.json.blockingRound).toEqual({
+      id: round1.id,
+      roundNumber: 1,
+      status: 'VOTING',
+    });
+
+    const hostOpenWhileVote = await api(
+      `/api/rounds/${round2.id}`,
+      { method: 'PATCH', body: JSON.stringify({ status: 'SUBMITTING' }) },
+      hostToken
+    );
+    expect(hostOpenWhileVote.status).toBe(409);
+    expect(String(hostOpenWhileVote.json.error)).toMatch(/voting/i);
+
+    // Complete Round 1 (RESULTS) -> now Round 2 can be opened
+    const toResults = await api(
+      `/api/rounds/${round1.id}`,
+      { method: 'PATCH', body: JSON.stringify({ status: 'RESULTS' }) },
+      hostToken
+    );
+    expect(toResults.status).toBe(200);
+
+    const round2ViewDone = await api(`/api/rounds/${round2.id}`, {}, hostToken);
+    expect(round2ViewDone.json.blockingRound).toBeNull();
+
+    const hostOpenAfterDone = await api(
+      `/api/rounds/${round2.id}`,
+      { method: 'PATCH', body: JSON.stringify({ status: 'SUBMITTING' }) },
+      hostToken
+    );
+    expect(hostOpenAfterDone.status).toBe(200);
+    expect((hostOpenAfterDone.json.round as { status: string }).status).toBe('SUBMITTING');
+
+    // Also verify future-kickoff league: Round 2 cannot open while Round 1 is still DRAFT,
+    // while Round 1 itself can be opened.
+    const futureStart = new Date(Date.now() + 24 * 3_600_000).toISOString();
+    const futureLeagueRes = await api(
+      '/api/leagues',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'Future Kickoff League',
+          deadlineMode: 'steady',
+          firstRoundStartsAt: futureStart,
+          rounds: [{ prompt: 'Future R1' }, { prompt: 'Future R2' }],
+        }),
+      },
+      hostToken
+    );
+    expect(futureLeagueRes.status).toBe(201);
+    const futureLeague = futureLeagueRes.json.league as { id: string };
+    const futureDetail = await api(`/api/leagues/${futureLeague.id}`, {}, hostToken);
+    const futureRounds = futureDetail.json.rounds as Array<{
+      id: string;
+      roundNumber: number;
+      status: string;
+    }>;
+    const f1 = futureRounds.find((r) => r.roundNumber === 1)!;
+    const f2 = futureRounds.find((r) => r.roundNumber === 2)!;
+    expect(f1.status).toBe('DRAFT');
+    expect(f2.status).toBe('DRAFT');
+
+    const openF2Early = await api(
+      `/api/rounds/${f2.id}`,
+      { method: 'PATCH', body: JSON.stringify({ status: 'SUBMITTING' }) },
+      hostToken
+    );
+    expect(openF2Early.status).toBe(409);
+
+    const openF1 = await api(
+      `/api/rounds/${f1.id}`,
+      { method: 'PATCH', body: JSON.stringify({ status: 'SUBMITTING' }) },
+      hostToken
+    );
+    expect(openF1.status).toBe(200);
+  });
 });

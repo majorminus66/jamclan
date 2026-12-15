@@ -99,7 +99,40 @@ rounds.get('/rounds/:roundId', async (c) => {
     return c.json({ error: 'League not found.' }, 404);
   }
 
+  if (round.status === 'DRAFT') {
+    const activeRoundsRes = await c.env.DB.prepare(
+      `SELECT * FROM rounds
+       WHERE league_id = ? AND id != ? AND status IN ('SUBMITTING', 'VOTING')
+       ORDER BY round_number ASC`
+    )
+      .bind(round.league_id, round.id)
+      .all<RoundRow>();
+    for (const active of activeRoundsRes.results ?? []) {
+      await syncRoundDeadline(c.env.DB, active, league);
+    }
+    const reloaded = await c.env.DB.prepare('SELECT * FROM rounds WHERE id = ?')
+      .bind(roundId)
+      .first<RoundRow>();
+    if (reloaded) {
+      round = reloaded;
+    }
+  }
+
   round = await syncRoundDeadline(c.env.DB, round, league);
+
+  const blockingRoundRow =
+    round.status === 'DRAFT'
+      ? await c.env.DB.prepare(
+          `SELECT id, round_number, status FROM rounds
+           WHERE league_id = ?
+             AND id != ?
+             AND (status IN ('SUBMITTING', 'VOTING') OR (status = 'DRAFT' AND round_number < ?))
+           ORDER BY round_number ASC
+           LIMIT 1`
+        )
+          .bind(round.league_id, round.id, round.round_number)
+          .first<{ id: string; round_number: number; status: RoundStatus }>()
+      : null;
 
   const membersRes = await c.env.DB.prepare(
     `SELECT lm.*, u.username, u.display_name, u.avatar_hue, u.avatar_url
@@ -237,6 +270,13 @@ rounds.get('/rounds/:roundId', async (c) => {
       },
     },
     round: serializeRound(round),
+    blockingRound: blockingRoundRow
+      ? {
+          id: blockingRoundRow.id,
+          roundNumber: blockingRoundRow.round_number,
+          status: blockingRoundRow.status,
+        }
+      : null,
     memberStatus,
     mySubmissions,
     ballotTracks,
@@ -329,6 +369,45 @@ rounds.patch('/rounds/:roundId', async (c) => {
 
   const nowDate = new Date();
   const now = nowDate.toISOString();
+
+  if (nextStatus === 'SUBMITTING' && round.status !== 'SUBMITTING') {
+    const activeRoundsRes = await c.env.DB.prepare(
+      `SELECT * FROM rounds
+       WHERE league_id = ? AND id != ? AND status IN ('SUBMITTING', 'VOTING')
+       ORDER BY round_number ASC`
+    )
+      .bind(round.league_id, round.id)
+      .all<RoundRow>();
+    for (const active of activeRoundsRes.results ?? []) {
+      await syncRoundDeadline(c.env.DB, active, league, nowDate);
+    }
+
+    const blockingRound = await c.env.DB.prepare(
+      `SELECT id, round_number, status FROM rounds
+       WHERE league_id = ?
+         AND id != ?
+         AND (status IN ('SUBMITTING', 'VOTING') OR (status = 'DRAFT' AND round_number < ?))
+       ORDER BY round_number ASC
+       LIMIT 1`
+    )
+      .bind(round.league_id, round.id, round.round_number)
+      .first<{ id: string; round_number: number; status: RoundStatus }>();
+
+    if (blockingRound) {
+      const reason =
+        blockingRound.status === 'SUBMITTING'
+          ? `Round ${blockingRound.round_number} is still accepting submissions.`
+          : blockingRound.status === 'VOTING'
+            ? `Round ${blockingRound.round_number} is still in voting.`
+            : `Round ${blockingRound.round_number} has not started yet.`;
+      return c.json(
+        {
+          error: `${reason} Each round must complete before future rounds can be opened.`,
+        },
+        409
+      );
+    }
+  }
 
   if (nextStatus === 'SUBMITTING' && round.status === 'DRAFT') {
     opensAt = now;

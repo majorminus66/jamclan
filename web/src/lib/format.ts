@@ -84,7 +84,7 @@ export function formatDurationWindow(hours: number): string {
 export function phaseLabel(status: RoundStatus): string {
   switch (status) {
     case 'DRAFT':
-      return 'Draft';
+      return 'Upcoming';
     case 'SUBMITTING':
       return 'Submitting';
     case 'VOTING':

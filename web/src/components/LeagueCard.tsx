@@ -32,7 +32,7 @@ export function LeagueCard({ league }: LeagueCardProps) {
     } else {
       progressLabel = active.opensAt
         ? `Opens ${formatDeadline(active.opensAt)}`
-        : 'Drafted';
+        : 'Upcoming';
       ctaLabel = 'View round';
     }
   }

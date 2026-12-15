@@ -194,6 +194,7 @@ export function LeaguePage() {
 
   const { league, clan, isCompleted, members, rounds, leaderboard, myRelationships } = data;
   const isHost = league.role === 'host';
+  const hasActiveRound = rounds.some((r) => r.status === 'SUBMITTING' || r.status === 'VOTING');
   const currentRound =
     rounds.find((r) => r.status === 'VOTING' || r.status === 'SUBMITTING') ??
     rounds.find((r) => r.status === 'RESULTS') ??
@@ -407,7 +408,7 @@ export function LeaguePage() {
                       {currentRound.status === 'DRAFT' &&
                         (currentRound.opensAt
                           ? `Scheduled to open ${formatDeadline(currentRound.opensAt)}`
-                          : 'Round drafted — ready to open submissions')}
+                          : 'Ready to open submissions')}
                     </span>
 
                     <div className="row-gap">
@@ -466,50 +467,58 @@ export function LeaguePage() {
                     Upcoming Queued Rounds ({queuedDrafts.length})
                   </h3>
                   <span style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
-                    Drafted by host
+                    {hasActiveRound
+                      ? 'Complete the active round before opening'
+                      : 'Finalized at league creation'}
                   </span>
                 </div>
 
                 <div className="stack-sm">
-                  {queuedDrafts.map((r) => (
-                    <div key={r.id} className="neu-inset row-between" style={{ padding: '14px 16px' }}>
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div className="row-gap" style={{ gap: 8 }}>
-                          <span className="league-round-meta">Round {r.roundNumber}</span>
-                          <span className="phase-pill phase-DRAFT">
-                            <span className="phase-dot" />
-                            Draft
-                          </span>
-                          {r.opensAt && (
-                            <span style={{ fontSize: '0.78rem', color: 'var(--ink-muted)', fontWeight: 600 }}>
-                              Opens {formatDeadline(r.opensAt)}
+                  {queuedDrafts.map((r) => {
+                    const hasIncompleteEarlierRound = rounds.some(
+                      (other) => other.roundNumber < r.roundNumber && other.status !== 'RESULTS'
+                    );
+                    const canOpenDraft = !hasActiveRound && !hasIncompleteEarlierRound;
+                    return (
+                      <div key={r.id} className="neu-inset row-between" style={{ padding: '14px 16px' }}>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div className="row-gap" style={{ gap: 8 }}>
+                            <span className="league-round-meta">Round {r.roundNumber}</span>
+                            <span className="phase-pill phase-DRAFT">
+                              <span className="phase-dot" />
+                              {phaseLabel(r.status)}
                             </span>
+                            {r.opensAt && (
+                              <span style={{ fontSize: '0.78rem', color: 'var(--ink-muted)', fontWeight: 600 }}>
+                                Opens {formatDeadline(r.opensAt)}
+                              </span>
+                            )}
+                          </div>
+                          <p style={{ margin: '4px 0 0', fontWeight: 700 }}>{r.prompt}</p>
+                          {r.description && (
+                            <p style={{ margin: '2px 0 0', fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
+                              {r.description}
+                            </p>
                           )}
                         </div>
-                        <p style={{ margin: '4px 0 0', fontWeight: 700 }}>{r.prompt}</p>
-                        {r.description && (
-                          <p style={{ margin: '2px 0 0', fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
-                            {r.description}
-                          </p>
+
+                        {isHost && canOpenDraft ? (
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            disabled={openingDraftId === r.id}
+                            onClick={() => void handleOpenQueuedRound(r.id, r.roundNumber)}
+                          >
+                            {openingDraftId === r.id ? 'Opening...' : 'Open for Submissions'}
+                          </button>
+                        ) : (
+                          <Link to={`/league/${league.id}/round/${r.id}`} className="btn btn-neu btn-sm">
+                            View
+                          </Link>
                         )}
                       </div>
-
-                      {isHost ? (
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-sm"
-                          disabled={openingDraftId === r.id}
-                          onClick={() => void handleOpenQueuedRound(r.id, r.roundNumber)}
-                        >
-                          {openingDraftId === r.id ? 'Opening...' : 'Open for Submissions'}
-                        </button>
-                      ) : (
-                        <Link to={`/league/${league.id}/round/${r.id}`} className="btn btn-neu btn-sm">
-                          View
-                        </Link>
-                      )}
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
