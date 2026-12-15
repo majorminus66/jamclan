@@ -1,7 +1,9 @@
 .app-shell {
   min-height: 100vh;
-  min-height: 100dvh;
+  min-height: 100lvh;
+  padding-top: env(safe-area-inset-top, 0px);
   background: var(--bg-canvas);
+  isolation: isolate;
   display: flex;
   flex-direction: column;
 }
@@ -10,18 +12,18 @@
   width: 100%;
   max-width: 1120px;
   margin: 0 auto;
-  padding: 0 24px 72px;
+  padding: 0 max(24px, env(safe-area-inset-right, 0px)) calc(72px + env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px));
 }
 
 /* ---------- Liquid Glass Navigation Bar ---------- */
 .nav-wrap {
   position: sticky;
-  top: 14px;
+  top: calc(14px + env(safe-area-inset-top, 0px));
   z-index: 40;
   width: 100%;
   max-width: 1120px;
   margin: 14px auto 0;
-  padding: 0 24px;
+  padding: 0 max(24px, env(safe-area-inset-right, 0px)) 0 max(24px, env(safe-area-inset-left, 0px));
 }
 
 .glass-nav {
@@ -723,49 +725,56 @@
 
 /* ---------- Modals ---------- */
 .modal-backdrop {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 80;
   overscroll-behavior: none;
 }
 
 .modal-scrim {
-  position: fixed;
-  top: -50vh;
-  bottom: -50vh;
+  position: absolute;
   left: 0;
   right: 0;
+  top: var(--modal-scrim-top, 0px);
+  bottom: var(--modal-scrim-bottom, 0px);
+  height: var(--modal-scrim-height, auto);
   z-index: 0;
   background: var(--modal-scrim-bg);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  pointer-events: none;
+  pointer-events: auto;
+  touch-action: none;
 }
 
 .modal-viewport {
+  --modal-edge-x: max(20px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  --modal-edge-top: max(20px, env(safe-area-inset-top, 0px));
+  --modal-edge-bottom: max(20px, env(safe-area-inset-bottom, 0px));
   position: fixed;
-  left: 0;
-  right: 0;
-  top: var(--modal-vv-top, 0px);
-  height: 100vh;
-  height: var(--modal-vv-height, 100dvh);
+  left: var(--modal-edge-x);
+  right: var(--modal-edge-x);
+  top: calc(var(--modal-vv-top, 0px) + var(--modal-edge-top));
+  height: calc(100vh - var(--modal-edge-top) - var(--modal-edge-bottom));
+  height: calc(var(--modal-vv-height, 100dvh) - var(--modal-edge-top) - var(--modal-edge-bottom));
   z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
-  overflow: hidden;
+  padding: 0;
+  overflow: visible;
+  pointer-events: none;
 }
 
 .modal-card {
   width: 100%;
-  max-width: 480px;
+  max-width: min(480px, 100%);
   max-height: min(100%, 90vh);
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   padding: 28px;
+  pointer-events: auto;
 }
 
 .modal-card.glass-panel-strong {
@@ -1238,7 +1247,7 @@
 }
 
 .modal-card-wide {
-  max-width: 600px;
+  max-width: min(600px, 100%);
 }
 
 .mode-selector-grid {
@@ -1465,8 +1474,8 @@
 @media (max-width: 720px) {
   .nav-wrap,
   .page-container {
-    padding-left: 16px;
-    padding-right: 16px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
   }
 
   .glass-nav {
@@ -1484,7 +1493,9 @@
   }
 
   .modal-viewport {
-    padding: 12px;
+    --modal-edge-x: max(12px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+    --modal-edge-top: max(12px, env(safe-area-inset-top, 0px));
+    --modal-edge-bottom: max(12px, env(safe-area-inset-bottom, 0px));
   }
 
   .modal-card {

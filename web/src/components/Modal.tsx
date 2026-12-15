@@ -35,14 +35,41 @@ export function Modal({ open, labelledBy, wide = false, children }: ModalProps) 
   useEffect(() => {
     if (!open) return;
     const root = rootRef.current;
+    if (!root) return;
     const vv = window.visualViewport;
-    if (!root || !vv) return;
 
-    let prevHeight = vv.height;
-    let peakHeight = vv.height;
+    let prevHeight = vv?.height ?? window.innerHeight;
+    let peakHeight = prevHeight;
     let rafId = 0;
 
+    const syncScrim = () => {
+      const docHeight = Math.max(
+        document.documentElement.scrollHeight,
+        document.body.scrollHeight,
+        window.innerHeight,
+      );
+      if (docHeight <= 2400) {
+        root.style.removeProperty('--modal-scrim-top');
+        root.style.removeProperty('--modal-scrim-bottom');
+        root.style.removeProperty('--modal-scrim-height');
+        return;
+      }
+
+      const viewportH = Math.max(window.innerHeight, Math.round(vv?.height ?? 0));
+      const scrollY = Math.round(window.scrollY);
+      const scrimTop = Math.max(0, scrollY - 240);
+      const scrimBottom = Math.min(docHeight, scrollY + viewportH + 360);
+      const scrimHeight = Math.max(viewportH, scrimBottom - scrimTop);
+
+      root.style.setProperty('--modal-scrim-top', `${scrimTop}px`);
+      root.style.setProperty('--modal-scrim-bottom', 'auto');
+      root.style.setProperty('--modal-scrim-height', `${scrimHeight}px`);
+    };
+
     const syncViewport = (isResize: boolean) => {
+      syncScrim();
+      if (!vv) return;
+
       const top = Math.max(0, Math.round(vv.offsetTop));
       const height = Math.max(160, Math.round(vv.height));
       root.style.setProperty('--modal-vv-top', `${top}px`);
@@ -80,15 +107,22 @@ export function Modal({ open, labelledBy, wide = false, children }: ModalProps) 
     const handleScroll = () => syncViewport(false);
 
     syncViewport(false);
-    vv.addEventListener('resize', handleResize);
-    vv.addEventListener('scroll', handleScroll);
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    vv?.addEventListener('resize', handleResize);
+    vv?.addEventListener('scroll', handleScroll);
 
     return () => {
       cancelAnimationFrame(rafId);
-      vv.removeEventListener('resize', handleResize);
-      vv.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('scroll', handleScroll);
+      vv?.removeEventListener('resize', handleResize);
+      vv?.removeEventListener('scroll', handleScroll);
       root.style.removeProperty('--modal-vv-top');
       root.style.removeProperty('--modal-vv-height');
+      root.style.removeProperty('--modal-scrim-top');
+      root.style.removeProperty('--modal-scrim-bottom');
+      root.style.removeProperty('--modal-scrim-height');
     };
   }, [open]);
 
