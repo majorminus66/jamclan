@@ -263,7 +263,7 @@ export function CreateLeagueModal({
 
             <div className="stack-sm">
               {rounds.map((r, idx) => (
-                <div key={idx} className="neu-inset round-draft-card">
+                <div key={idx} className="round-draft-card">
                   <div className="row-between">
                     <span className="field-label" style={{ color: 'var(--ink-primary)' }}>
                       Round {idx + 1}
