@@ -19,3 +19,17 @@ export function buildInviteLink(inviteCode: string): string {
   const normalizedBase = base.endsWith('/') ? base : `${base}/`;
   return `${window.location.origin}${normalizedBase}#/?join=${encodeURIComponent(inviteCode)}`;
 }
+
+export function normalizeInviteCodeInput(raw: string): string {
+  let candidate = raw.trim();
+  const match = /[?&#]join=([^&#\s]+)/i.exec(candidate);
+  if (match) {
+    try {
+      candidate = decodeURIComponent(match[1]);
+    } catch {
+      candidate = match[1];
+    }
+  }
+  return candidate.replace(/[\s\u200B-\u200D\uFEFF-]+/g, '').toUpperCase();
+}
+

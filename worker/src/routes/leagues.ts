@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
-import { generateId, generateInviteCode } from '../lib/crypto';
+import { generateId } from '../lib/crypto';
+import { generateUniqueInviteCode, normalizeInviteCode } from '../lib/inviteCodes';
 import {
   applyScheduleUpdate,
   computeRoundScheduleChain,
@@ -38,7 +39,7 @@ function clampInt(value: unknown, fallback: number, min: number, max: number): n
   return Math.max(min, Math.min(max, Math.round(n)));
 }
 
-function serializeLeague(
+export function serializeLeague(
   row: LeagueRow,
   role: string,
   extra: { clanName?: string | null; isCompleted?: boolean } = {}
@@ -285,14 +286,7 @@ leagues.post('/', async (c) => {
     }
   }
 
-  let inviteCode = generateInviteCode();
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const clash = await c.env.DB.prepare('SELECT id FROM leagues WHERE invite_code = ?')
-      .bind(inviteCode)
-      .first();
-    if (!clash) break;
-    inviteCode = generateInviteCode();
-  }
+  const inviteCode = await generateUniqueInviteCode(c.env.DB);
 
   const id = generateId();
   const nowDate = new Date();
@@ -406,7 +400,7 @@ leagues.post('/join', async (c) => {
   }
 
   const rawCode = (body as Record<string, unknown>).inviteCode;
-  const inviteCode = typeof rawCode === 'string' ? rawCode.trim().toUpperCase() : '';
+  const inviteCode = normalizeInviteCode(rawCode);
   if (!inviteCode) {
     return c.json({ error: 'Enter an invite code to join.' }, 400);
   }

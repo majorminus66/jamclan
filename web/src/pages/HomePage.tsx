@@ -5,10 +5,11 @@ import { AvatarChip } from '../components/AvatarChip';
 import { CreateClanModal } from '../components/CreateClanModal';
 import { CreateLeagueModal } from '../components/CreateLeagueModal';
 import { HeroBanner } from '../components/HeroBanner';
-import { JoinLeagueModal } from '../components/JoinLeagueModal';
+import { JoinCodeModal } from '../components/JoinCodeModal';
 import { LeagueCard } from '../components/LeagueCard';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
+import { normalizeInviteCodeInput } from '../lib/config';
 import type { ClanListItem, LeagueListItem } from '../lib/types';
 
 export function HomePage() {
@@ -23,7 +24,14 @@ export function HomePage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [createClanOpen, setCreateClanOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
+  const [joinMode, setJoinMode] = useState<'any' | 'clan'>('any');
   const [initialInviteCode, setInitialInviteCode] = useState('');
+
+  const openJoinModal = (mode: 'any' | 'clan' = 'any') => {
+    setJoinMode(mode);
+    setInitialInviteCode('');
+    setJoinOpen(true);
+  };
 
   const loadLeagues = useCallback(async () => {
     if (!user) {
@@ -52,14 +60,24 @@ export function HomePage() {
   }, [loadLeagues]);
 
   useEffect(() => {
-    const joinParam = searchParams.get('join');
+    const hashJoin = searchParams.get('join');
+    const searchJoin = new URLSearchParams(window.location.search).get('join');
+    const joinParam = hashJoin || searchJoin;
     if (joinParam) {
-      setInitialInviteCode(joinParam.toUpperCase());
+      setInitialInviteCode(normalizeInviteCodeInput(joinParam));
+      setJoinMode('any');
       if (user) {
         setJoinOpen(true);
-        const next = new URLSearchParams(searchParams);
-        next.delete('join');
-        setSearchParams(next, { replace: true });
+        if (hashJoin) {
+          const next = new URLSearchParams(searchParams);
+          next.delete('join');
+          setSearchParams(next, { replace: true });
+        }
+        if (searchJoin) {
+          const url = new URL(window.location.href);
+          url.searchParams.delete('join');
+          window.history.replaceState(null, '', url.toString());
+        }
       } else if (!authLoading) {
         openAuthModal();
       }
@@ -71,7 +89,7 @@ export function HomePage() {
       <HeroBanner
         isSignedIn={Boolean(user)}
         onCreateLeague={() => setCreateOpen(true)}
-        onJoinLeague={() => setJoinOpen(true)}
+        onJoinWithCode={() => openJoinModal('any')}
         onSignIn={openAuthModal}
       />
 
@@ -144,7 +162,7 @@ export function HomePage() {
                   type="button"
                   id="leagues-join-btn"
                   className="btn btn-neu btn-sm"
-                  onClick={() => setJoinOpen(true)}
+                  onClick={() => openJoinModal('any')}
                 >
                   <Ticket size={15} />
                   Join Code
@@ -191,7 +209,7 @@ export function HomePage() {
                   <button
                     type="button"
                     className="btn btn-neu"
-                    onClick={() => setJoinOpen(true)}
+                    onClick={() => openJoinModal('any')}
                   >
                     <Ticket size={16} />
                     Join with Code
@@ -217,6 +235,15 @@ export function HomePage() {
               </div>
 
               <div className="row-gap">
+                <button
+                  type="button"
+                  id="home-join-clan-btn"
+                  className="btn btn-neu btn-sm"
+                  onClick={() => openJoinModal('clan')}
+                >
+                  <Ticket size={15} />
+                  Join Clan
+                </button>
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
@@ -294,13 +321,23 @@ export function HomePage() {
         }}
       />
 
-      <JoinLeagueModal
+      <JoinCodeModal
         open={joinOpen}
+        mode={joinMode}
         initialCode={initialInviteCode}
-        onClose={() => setJoinOpen(false)}
-        onJoined={(leagueId) => {
+        onClose={() => {
           setJoinOpen(false);
+          setInitialInviteCode('');
+        }}
+        onJoinedLeague={(leagueId) => {
+          setJoinOpen(false);
+          setInitialInviteCode('');
           navigate(`/league/${leagueId}`);
+        }}
+        onJoinedClan={(clanId) => {
+          setJoinOpen(false);
+          setInitialInviteCode('');
+          navigate(`/clan/${clanId}`);
         }}
       />
     </main>

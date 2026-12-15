@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
-import { generateId, generateInviteCode } from '../lib/crypto';
+import { generateId } from '../lib/crypto';
+import { generateUniqueInviteCode, normalizeInviteCode } from '../lib/inviteCodes';
 import { syncRoundDeadline } from '../lib/deadlines';
 import {
   computeLeaguePairMetrics,
@@ -32,7 +33,7 @@ clans.use('*', requireAuth);
 
 const VALID_THEMES = new Set(['aurora', 'rose', 'violet', 'sky']);
 
-function serializeClan(row: ClanRow, role: string) {
+export function serializeClan(row: ClanRow, role: string) {
   return {
     id: row.id,
     name: row.name,
@@ -159,14 +160,7 @@ clans.post('/', async (c) => {
     }
   }
 
-  let inviteCode = generateInviteCode();
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const clash = await c.env.DB.prepare('SELECT id FROM groups WHERE invite_code = ?')
-      .bind(inviteCode)
-      .first();
-    if (!clash) break;
-    inviteCode = generateInviteCode();
-  }
+  const inviteCode = await generateUniqueInviteCode(c.env.DB);
 
   const id = generateId();
   const now = new Date().toISOString();
@@ -213,7 +207,7 @@ clans.post('/join', async (c) => {
   }
 
   const rawCode = (body as Record<string, unknown>).inviteCode;
-  const inviteCode = typeof rawCode === 'string' ? rawCode.trim().toUpperCase() : '';
+  const inviteCode = normalizeInviteCode(rawCode);
   if (!inviteCode) {
     return c.json({ error: 'Enter a clan invite code to join.' }, 400);
   }

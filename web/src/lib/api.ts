@@ -1,4 +1,4 @@
-import { API_BASE_URL } from './config';
+import { API_BASE_URL, normalizeInviteCodeInput } from './config';
 import type {
   ClanDetailPayload,
   ClanListItem,
@@ -14,6 +14,10 @@ import type {
   User,
   VoteEntry,
 } from './types';
+
+export type JoinInviteResult =
+  | { type: 'league'; league: LeagueDetailPayload['league']; alreadyMember: boolean }
+  | { type: 'clan'; clan: ClanDetailPayload['clan']; alreadyMember: boolean };
 
 const TOKEN_STORAGE_KEY = 'jamclan_auth_token';
 
@@ -171,6 +175,58 @@ export const api = {
         body: JSON.stringify({ inviteCode }),
       }
     );
+  },
+  async joinByInviteCode(
+    rawInviteCode: string,
+    preferredType: 'league' | 'clan' = 'league'
+  ): Promise<JoinInviteResult> {
+    const inviteCode = normalizeInviteCodeInput(rawInviteCode);
+    try {
+      return await request<JoinInviteResult>('/api/join', {
+        method: 'POST',
+        body: JSON.stringify({ inviteCode, preferredType }),
+      });
+    } catch (err) {
+      if (
+        !(err instanceof ApiError && err.status === 404 && err.message === 'Endpoint not found.')
+      ) {
+        throw err;
+      }
+
+      if (preferredType === 'clan') {
+        try {
+          const res = await this.joinClan(inviteCode);
+          return { type: 'clan', clan: res.clan, alreadyMember: res.alreadyMember };
+        } catch (clanErr) {
+          if (!(clanErr instanceof ApiError && clanErr.status === 404)) throw clanErr;
+          try {
+            const res = await this.joinLeague(inviteCode);
+            return { type: 'league', league: res.league, alreadyMember: res.alreadyMember };
+          } catch (leagueErr) {
+            if (leagueErr instanceof ApiError && leagueErr.status === 404) {
+              throw new ApiError('No league or clan matched that invite code.', 404);
+            }
+            throw leagueErr;
+          }
+        }
+      }
+
+      try {
+        const res = await this.joinLeague(inviteCode);
+        return { type: 'league', league: res.league, alreadyMember: res.alreadyMember };
+      } catch (leagueErr) {
+        if (!(leagueErr instanceof ApiError && leagueErr.status === 404)) throw leagueErr;
+        try {
+          const res = await this.joinClan(inviteCode);
+          return { type: 'clan', clan: res.clan, alreadyMember: res.alreadyMember };
+        } catch (clanErr) {
+          if (clanErr instanceof ApiError && clanErr.status === 404) {
+            throw new ApiError('No league or clan matched that invite code.', 404);
+          }
+          throw clanErr;
+        }
+      }
+    }
   },
   getLeague(leagueId: string) {
     return request<LeagueDetailPayload>(`/api/leagues/${encodeURIComponent(leagueId)}`);

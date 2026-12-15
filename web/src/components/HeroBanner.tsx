@@ -4,14 +4,14 @@ import clamLogo from '../assets/clam-logo.png';
 interface HeroBannerProps {
   isSignedIn: boolean;
   onCreateLeague: () => void;
-  onJoinLeague: () => void;
+  onJoinWithCode: () => void;
   onSignIn: () => void;
 }
 
 export function HeroBanner({
   isSignedIn,
   onCreateLeague,
-  onJoinLeague,
+  onJoinWithCode,
   onSignIn,
 }: HeroBannerProps) {
   return (
@@ -50,9 +50,9 @@ export function HeroBanner({
               </button>
               <button
                 type="button"
-                id="hero-join-league-btn"
+                id="hero-join-code-btn"
                 className="btn btn-neu"
-                onClick={onJoinLeague}
+                onClick={onJoinWithCode}
               >
                 <Ticket size={17} />
                 Join with Invite Code

@@ -349,4 +349,135 @@ describe('Live voting results, relationships persistence & clans', () => {
     expect(highlights.mostDownvotesReceived.displayName).toBe('Noah'); // -2 x 2 voters x 2 seasons = 8
     expect(highlights.mostDownvotesReceived.value).toBe(8);
   });
+
+  it('joins either a clan or a league through POST /api/join and normalizes invite links, spaces, and invisible characters', async () => {
+    const host = await registerUser('hostuser', 'Host User');
+    const joinerA = await registerUser('joinera', 'Joiner A');
+    const joinerB = await registerUser('joinerb', 'Joiner B');
+
+    const clanRes = await api(
+      '/api/clans',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'Triple Alliance',
+          description: 'Test clan',
+        }),
+      },
+      host.token
+    );
+    expect(clanRes.status).toBe(201);
+    const clan = clanRes.json.clan as { id: string; inviteCode: string };
+
+    const leagueRes = await api(
+      '/api/leagues',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'Autumn Cuts',
+        }),
+      },
+      host.token
+    );
+    expect(leagueRes.status).toBe(201);
+    const league = leagueRes.json.league as { id: string; inviteCode: string };
+    expect(clan.inviteCode).not.toBe(league.inviteCode);
+
+    // User 2 joins the clan via /api/join even with preferredType: 'league', spaces, hyphens, lowercase, and zero-width char
+    const messyClanCode = ` ${clan.inviteCode.slice(0, 3).toLowerCase()}-${clan.inviteCode.slice(3).toLowerCase()}\u200B `;
+    const joinClanViaUniversal = await api(
+      '/api/join',
+      {
+        method: 'POST',
+        body: JSON.stringify({ inviteCode: messyClanCode, preferredType: 'league' }),
+      },
+      joinerA.token
+    );
+    expect(joinClanViaUniversal.status).toBe(200);
+    expect(joinClanViaUniversal.json.type).toBe('clan');
+    expect(joinClanViaUniversal.json.alreadyMember).toBe(false);
+    expect((joinClanViaUniversal.json.clan as { id: string }).id).toBe(clan.id);
+
+    // User 2 joins again with full invite URL
+    const rejoinClanViaUrl = await api(
+      '/api/join',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          inviteCode: `https://majorminus66.github.io/jamclan/#/?join=${clan.inviteCode}`,
+        }),
+      },
+      joinerA.token
+    );
+    expect(rejoinClanViaUrl.status).toBe(200);
+    expect(rejoinClanViaUrl.json.type).toBe('clan');
+    expect(rejoinClanViaUrl.json.alreadyMember).toBe(true);
+
+    // User 3 joins the league via /api/join even with preferredType: 'clan'
+    const joinLeagueViaUniversal = await api(
+      '/api/join',
+      {
+        method: 'POST',
+        body: JSON.stringify({ inviteCode: league.inviteCode, preferredType: 'clan' }),
+      },
+      joinerB.token
+    );
+    expect(joinLeagueViaUniversal.status).toBe(200);
+    expect(joinLeagueViaUniversal.json.type).toBe('league');
+    expect(joinLeagueViaUniversal.json.alreadyMember).toBe(false);
+    expect((joinLeagueViaUniversal.json.league as { id: string }).id).toBe(league.id);
+
+    // User 3 joins again -> alreadyMember true
+    const rejoinLeague = await api(
+      '/api/join',
+      {
+        method: 'POST',
+        body: JSON.stringify({ inviteCode: league.inviteCode }),
+      },
+      joinerB.token
+    );
+    expect(rejoinLeague.status).toBe(200);
+    expect(rejoinLeague.json.type).toBe('league');
+    expect(rejoinLeague.json.alreadyMember).toBe(true);
+
+    // Invalid code returns 404
+    const invalidRes = await api(
+      '/api/join',
+      {
+        method: 'POST',
+        body: JSON.stringify({ inviteCode: 'ZZZZZZ' }),
+      },
+      joinerA.token
+    );
+    expect(invalidRes.status).toBe(404);
+    expect(invalidRes.json.error).toBe('No league or clan matched that invite code.');
+
+    // Direct /api/clans/join and /api/leagues/join also accept pasted invite URLs and spaces
+    const directClanJoin = await api(
+      '/api/clans/join',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          inviteCode: `https://majorminus66.github.io/jamclan/#/?join=${clan.inviteCode.toLowerCase()}`,
+        }),
+      },
+      joinerB.token
+    );
+    expect(directClanJoin.status).toBe(200);
+    expect(directClanJoin.json.alreadyMember).toBe(false);
+
+    const directLeagueJoin = await api(
+      '/api/leagues/join',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          inviteCode: ` ${league.inviteCode.slice(0, 2)} ${league.inviteCode.slice(2)} `,
+        }),
+      },
+      joinerA.token
+    );
+    expect(directLeagueJoin.status).toBe(200);
+    expect(directLeagueJoin.json.alreadyMember).toBe(false);
+  });
 });
+

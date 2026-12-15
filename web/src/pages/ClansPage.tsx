@@ -4,7 +4,7 @@ import { ArrowRight, Crown, Plus, Ticket, Trophy, Users } from 'lucide-react';
 import { AvatarChip } from '../components/AvatarChip';
 import { CreateClanModal } from '../components/CreateClanModal';
 import { CreateLeagueModal } from '../components/CreateLeagueModal';
-import { JoinClanModal } from '../components/JoinClanModal';
+import { JoinCodeModal } from '../components/JoinCodeModal';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 import type { ClanListItem } from '../lib/types';
@@ -220,12 +220,17 @@ export function ClansPage() {
         }}
       />
 
-      <JoinClanModal
+      <JoinCodeModal
         open={joinClanOpen}
+        mode="clan"
         onClose={() => setJoinClanOpen(false)}
-        onJoined={(clanId) => {
+        onJoinedClan={(clanId) => {
           setJoinClanOpen(false);
           navigate(`/clan/${clanId}`);
+        }}
+        onJoinedLeague={(leagueId) => {
+          setJoinClanOpen(false);
+          navigate(`/league/${leagueId}`);
         }}
       />
 

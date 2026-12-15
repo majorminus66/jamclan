@@ -7,6 +7,7 @@ import { RelationshipsPanel } from '../components/RelationshipsPanel';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
+import { buildInviteLink } from '../lib/config';
 import { phaseLabel } from '../lib/format';
 import type { ClanDetailPayload, ClanListItem } from '../lib/types';
 
@@ -52,8 +53,9 @@ export function ClanDetailPage() {
 
   const copyInviteCode = async () => {
     if (!data) return;
-    await navigator.clipboard.writeText(data.clan.inviteCode).catch(() => {});
-    showToast(`Copied clan invite code: ${data.clan.inviteCode}`, 'success');
+    const link = buildInviteLink(data.clan.inviteCode);
+    await navigator.clipboard.writeText(link).catch(() => {});
+    showToast(`Copied clan invite link (code: ${data.clan.inviteCode})`, 'success');
   };
 
   if (!user) {
