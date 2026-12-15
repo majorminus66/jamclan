@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { renderGoogleSignInButton } from '../lib/googleAuth';
+import { Modal } from './Modal';
 
 export function AuthModal() {
   const { authModalOpen, closeAuthModal, googleClientId, loginWithGoogle, login, register } =
@@ -78,8 +79,7 @@ export function AuthModal() {
   };
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
-      <div className="modal-card glass-panel-strong">
+    <Modal open={authModalOpen} labelledBy="auth-modal-title">
         <div className="modal-header">
           <h2 id="auth-modal-title" className="modal-title">
             {mode === 'login' ? 'Sign In to JamClan' : 'Create Your Player Profile'}
@@ -204,7 +204,6 @@ export function AuthModal() {
             {busy ? 'Please wait...' : mode === 'login' ? 'Sign In' : 'Create Account'}
           </button>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

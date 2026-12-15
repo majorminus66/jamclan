@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Users, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { useToast } from '../context/ToastContext';
+import { Modal } from './Modal';
 
 interface CreateClanModalProps {
   open: boolean;
@@ -53,13 +54,7 @@ export function CreateClanModal({
   };
 
   return (
-    <div
-      className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="create-clan-title"
-    >
-      <div className="modal-card glass-panel-strong">
+    <Modal open={open} labelledBy="create-clan-title">
         <div className="modal-header">
           <div className="row-gap">
             <Users size={18} />
@@ -123,7 +118,6 @@ export function CreateClanModal({
             {busy ? 'Creating...' : fromLeagueId ? 'Save Clan' : 'Create Clan'}
           </button>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

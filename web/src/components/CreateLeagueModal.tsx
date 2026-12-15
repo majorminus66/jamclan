@@ -5,6 +5,7 @@ import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import type { ClanListItem } from '../lib/types';
 import { LeagueRulesFields, type LeagueRulesDraft } from './LeagueRulesFields';
+import { Modal } from './Modal';
 
 interface CreateLeagueModalProps {
   open: boolean;
@@ -141,13 +142,7 @@ export function CreateLeagueModal({
   const selectedClan = clans.find((c) => c.id === clanId);
 
   return (
-    <div
-      className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="create-league-title"
-    >
-      <div className="modal-card modal-card-wide glass-panel-strong">
+    <Modal open={open} labelledBy="create-league-title" wide>
         <div className="modal-header">
           <h2 id="create-league-title" className="modal-title">
             Start a New League
@@ -324,7 +319,6 @@ export function CreateLeagueModal({
           </button>
         </form>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }

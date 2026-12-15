@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Ticket, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { useToast } from '../context/ToastContext';
+import { Modal } from './Modal';
 
 interface JoinClanModalProps {
   open: boolean;
@@ -39,13 +40,7 @@ export function JoinClanModal({ open, onClose, onJoined }: JoinClanModalProps) {
   };
 
   return (
-    <div
-      className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="join-clan-title"
-    >
-      <div className="modal-card glass-panel-strong">
+    <Modal open={open} labelledBy="join-clan-title">
         <div className="modal-header">
           <div className="row-gap">
             <Ticket size={18} />
@@ -88,7 +83,6 @@ export function JoinClanModal({ open, onClose, onJoined }: JoinClanModalProps) {
             {busy ? 'Joining...' : 'Join Clan'}
           </button>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

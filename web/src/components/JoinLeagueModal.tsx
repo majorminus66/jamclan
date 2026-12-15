@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
 import { api } from '../lib/api';
 import { useToast } from '../context/ToastContext';
+import { Modal } from './Modal';
 
 interface JoinLeagueModalProps {
   open: boolean;
@@ -49,13 +50,7 @@ export function JoinLeagueModal({
   };
 
   return (
-    <div
-      className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="join-league-title"
-    >
-      <div className="modal-card glass-panel-strong">
+    <Modal open={open} labelledBy="join-league-title">
         <div className="modal-header">
           <h2 id="join-league-title" className="modal-title">
             Join a League
@@ -94,7 +89,6 @@ export function JoinLeagueModal({
             {busy ? 'Joining...' : 'Join League'}
           </button>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

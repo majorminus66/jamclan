@@ -6,6 +6,7 @@
 
 html {
   font-size: 16px;
+  background: var(--bg-canvas);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   scroll-behavior: smooth;
@@ -19,6 +20,13 @@ body {
   background: var(--bg-canvas);
   line-height: 1.5;
   overflow-x: hidden;
+}
+
+html.modal-open,
+html.modal-open body {
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--modal-chrome-tint);
 }
 
 a {
