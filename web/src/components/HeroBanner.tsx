@@ -1,4 +1,5 @@
 import { Plus, Ticket, UserPlus } from 'lucide-react';
+import clamLogo from '../assets/clam-logo.png';
 
 interface HeroBannerProps {
   isSignedIn: boolean;
@@ -23,6 +24,12 @@ export function HeroBanner({
       <div className="hero-glass-veil" aria-hidden="true" />
 
       <div className="hero-content">
+        <img
+          src={clamLogo}
+          alt=""
+          aria-hidden="true"
+          className="hero-logo"
+        />
         <h1 className="hero-wordmark">JamClan</h1>
         <p className="hero-subtitle">
           Private music leagues for your clan. Drop hidden tracks for each theme, spin one shared

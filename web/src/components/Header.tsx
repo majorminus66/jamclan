@@ -1,5 +1,7 @@
-import { Disc3, LogOut, UserCheck } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { LogOut, User, UserCheck } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
+import clamLogo from '../assets/clam-logo.png';
 import { useAuth } from '../context/AuthContext';
 import { AvatarChip } from './AvatarChip';
 
@@ -7,15 +9,47 @@ export function Header() {
   const { user, openAuthModal, logout } = useAuth();
   const location = useLocation();
   const inClans = location.pathname.startsWith('/clans') || location.pathname.startsWith('/clan/');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement | null>(null);
+  const profileBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname, user]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        profileMenuRef.current &&
+        !profileMenuRef.current.contains(event.target as Node)
+      ) {
+        setMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+        profileBtnRef.current?.focus();
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [menuOpen]);
 
   return (
     <header className="nav-wrap">
       <nav className="glass-nav" aria-label="Main navigation">
-        <div className="row-gap" style={{ gap: 12 }}>
+        <div className="nav-left">
           <Link to="/" className="nav-brand">
-            <span className="nav-brand-mark" aria-hidden="true">
-              <Disc3 size={17} strokeWidth={2.4} />
-            </span>
+            <img src={clamLogo} alt="" aria-hidden="true" className="nav-brand-logo" />
             <span>JamClan</span>
           </Link>
 
@@ -40,33 +74,62 @@ export function Header() {
 
         <div className="nav-actions">
           {user ? (
-            <>
-              <span
-                className="phase-pill"
-                style={{ padding: '5px 12px 5px 6px', gap: 8, color: 'var(--ink-primary)' }}
-              >
-                <AvatarChip
-                  name={user.displayName}
-                  avatarHue={user.avatarHue}
-                  avatarUrl={user.avatarUrl}
-                  size={24}
-                  fontSize="0.68rem"
-                  noBorder
-                />
-                <span>{user.displayName}</span>
-              </span>
-
+            <div ref={profileMenuRef} className="nav-profile-wrap">
               <button
+                ref={profileBtnRef}
                 type="button"
-                id="nav-logout-btn"
-                className="icon-btn"
-                onClick={logout}
-                aria-label="Sign out"
-                title="Sign out"
+                id="nav-profile-btn"
+                className={`icon-btn nav-profile-btn ${menuOpen ? 'active' : ''}`}
+                onClick={() => setMenuOpen((prev) => !prev)}
+                aria-label={`Profile menu (${user.displayName})`}
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                aria-controls="nav-profile-menu"
+                title={user.displayName}
               >
-                <LogOut size={15} />
+                <User size={17} strokeWidth={2.2} aria-hidden="true" />
               </button>
-            </>
+
+              {menuOpen && (
+                <div
+                  id="nav-profile-menu"
+                  role="menu"
+                  aria-label="Account options"
+                  className="profile-menu glass-panel-strong"
+                >
+                  <div className="profile-menu-user">
+                    <AvatarChip
+                      name={user.displayName}
+                      avatarHue={user.avatarHue}
+                      avatarUrl={user.avatarUrl}
+                      size={32}
+                      fontSize="0.74rem"
+                      noBorder
+                    />
+                    <div className="profile-menu-identity">
+                      <div className="profile-menu-name">{user.displayName}</div>
+                      <div className="profile-menu-handle">
+                        {user.email || `@${user.username}`}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="profile-menu-divider" role="separator" />
+                  <button
+                    type="button"
+                    id="nav-logout-btn"
+                    role="menuitem"
+                    className="btn btn-sm btn-danger-ghost profile-menu-logout"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      logout();
+                    }}
+                  >
+                    <LogOut size={15} aria-hidden="true" />
+                    Log out
+                  </button>
+                </div>
+              )}
+            </div>
           ) : (
             <button
               type="button"
