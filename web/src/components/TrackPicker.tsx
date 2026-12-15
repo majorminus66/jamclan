@@ -253,7 +253,7 @@ export function TrackPicker({ roundId, slotIndex, existing, onSaved }: TrackPick
       {searchNotice && <div className="info-banner">{searchNotice}</div>}
 
       {results.length > 0 && (
-        <div className="glass-panel stack-sm" style={{ padding: 12, maxHeight: 330, overflowY: 'auto' }}>
+        <div className="glass-panel stack-sm track-results-list">
           {results.map((track) => (
             <button
               key={track.id}
@@ -279,10 +279,7 @@ export function TrackPicker({ roundId, slotIndex, existing, onSaved }: TrackPick
                 </p>
               </div>
               {track.durationMs > 0 && (
-                <span
-                  className="tabular-nums"
-                  style={{ fontSize: '0.8rem', color: 'var(--ink-muted)', fontWeight: 600 }}
-                >
+                <span className="track-duration tabular-nums">
                   {formatDuration(track.durationMs)}
                 </span>
               )}
