@@ -219,10 +219,10 @@ export function HomePage() {
               <div className="row-gap">
                 <button
                   type="button"
-                  className="btn btn-neu btn-sm"
+                  className="btn btn-primary btn-sm"
                   onClick={() => setCreateClanOpen(true)}
                 >
-                  <Users size={15} />
+                  <Plus size={15} />
                   New Clan
                 </button>
                 <Link to="/clans" className="btn btn-glass btn-sm">
