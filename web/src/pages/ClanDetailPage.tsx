@@ -143,7 +143,7 @@ export function ClanDetailPage() {
           </Link>
 
           <div className="row-gap">
-            <button type="button" className="btn btn-glass btn-sm" onClick={copyInviteCode}>
+            <button type="button" className="btn btn-neu btn-sm" onClick={copyInviteCode}>
               <Copy size={14} />
               Clan Code: <strong style={{ letterSpacing: '0.08em' }}>{clan.inviteCode}</strong>
             </button>

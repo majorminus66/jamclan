@@ -51,7 +51,7 @@ export function HeroBanner({
               <button
                 type="button"
                 id="hero-join-league-btn"
-                className="btn btn-glass"
+                className="btn btn-neu"
                 onClick={onJoinLeague}
               >
                 <Ticket size={17} />

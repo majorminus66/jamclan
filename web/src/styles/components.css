@@ -347,26 +347,6 @@
   box-shadow: var(--neu-inset-sm);
 }
 
-.btn-glass {
-  color: var(--ink-primary);
-  background: rgba(255, 255, 255, 0.74);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.88);
-  box-shadow: var(--neu-shadow-sm);
-}
-
-.btn-glass:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.9);
-  transform: translateY(-2px);
-  box-shadow: var(--neu-shadow);
-}
-
-.btn-glass:active:not(:disabled) {
-  transform: translateY(0);
-  box-shadow: var(--neu-inset-sm);
-}
-
 .btn-spotify {
   color: #0e381d;
   background: linear-gradient(135deg, rgba(29, 185, 84, 0.18), rgba(29, 185, 84, 0.28));

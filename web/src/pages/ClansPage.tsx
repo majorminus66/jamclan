@@ -193,13 +193,13 @@ export function ClansPage() {
                   <div className="row-gap">
                     <button
                       type="button"
-                      className="btn btn-neu btn-sm"
+                      className="btn btn-primary btn-sm"
                       onClick={() => setCreateLeagueForClanId(c.id)}
                     >
-                      <Plus size={14} />
+                      <Plus size={15} />
                       New League
                     </button>
-                    <Link to={`/clan/${c.id}`} className="btn btn-primary btn-sm">
+                    <Link to={`/clan/${c.id}`} className="btn btn-neu btn-sm">
                       Stats
                       <ArrowRight size={14} />
                     </Link>

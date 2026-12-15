@@ -118,7 +118,7 @@ export function Header() {
                     type="button"
                     id="nav-logout-btn"
                     role="menuitem"
-                    className="btn btn-sm btn-danger-ghost profile-menu-logout"
+                    className="btn btn-danger-ghost btn-sm profile-menu-logout"
                     onClick={() => {
                       setMenuOpen(false);
                       logout();
@@ -134,7 +134,7 @@ export function Header() {
             <button
               type="button"
               id="nav-signin-btn"
-              className="btn btn-sm btn-primary"
+              className="btn btn-primary btn-sm"
               onClick={openAuthModal}
             >
               <UserCheck size={14} />

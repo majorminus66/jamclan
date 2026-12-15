@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Disc, ListMusic, Plus, Ticket, Trophy, Users } from 'lucide-react';
+import { ArrowRight, Disc, ListMusic, Plus, Ticket, Trophy } from 'lucide-react';
 import { AvatarChip } from '../components/AvatarChip';
 import { CreateClanModal } from '../components/CreateClanModal';
 import { CreateLeagueModal } from '../components/CreateLeagueModal';
@@ -225,7 +225,7 @@ export function HomePage() {
                   <Plus size={15} />
                   New Clan
                 </button>
-                <Link to="/clans" className="btn btn-glass btn-sm">
+                <Link to="/clans" className="btn btn-neu btn-sm">
                   View All Clans
                   <ArrowRight size={14} />
                 </Link>

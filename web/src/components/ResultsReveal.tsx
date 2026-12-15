@@ -146,7 +146,8 @@ export function ResultsReveal({
 
                   <button
                     type="button"
-                    className="icon-btn"
+                    className={`icon-btn${isPlayerOpen ? ' active' : ''}`}
+                    aria-pressed={isPlayerOpen}
                     onClick={() =>
                       setOpenPlayers((prev) => ({
                         ...prev,

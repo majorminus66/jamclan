@@ -30,6 +30,22 @@ Use this decision tree whenever adding or editing any UI element:
 ### LIQUID GLASS (Translucent Floating Chrome)
 - Reserved for sticky/floating overlays layered above the canvas: `.glass-nav`, `.hero-stage`, `.glass-panel` (sticky voting bar, host controls toolbar, floating search list), and `.glass-panel-strong` (modals, toasts).
 
+### Button Semantic Consistency (Same Function = Same Style)
+Buttons performing the same user action MUST share the same `.btn-*` variant and icon conventions across every page and modal:
+- **`.btn.btn-primary` (solid black button)**:
+  - All League/Clan creation triggers (`New League`, `Create a League`, `New Clan`, `Create Clan`, `Start New League with Clan`, `Start First Clan League`, `Save as Clan`), paired with `<Plus />` (`size={15}` for `btn-sm`, `size={16}` for empty-state `btn`, `size={17}` for hero `btn`).
+  - All Sign In / Auth triggers (`Sign In`, `Sign In or Create Account`).
+  - All primary round workflow CTAs (`Open Round N`, `Open for Submissions`, `Open Submissions`, `Close Submissions & Start Voting`, `Reveal Results`, `Submit Pick` / `Update Pick`, `Cast Ballot` / `Update Ballot`).
+  - All primary form submit buttons inside modals and forms.
+- **`.btn.btn-neu` (raised porcelain button)**:
+  - All Join / Invite Code triggers (`Join with Invite Code`, `Join Code`, `Join with Code`, `Join Clan`, `Join Invite Code`), paired with `<Ticket />`.
+  - All secondary navigation & back links (`All Leagues`, `All Clans`, `Back to JamClan`, `Back to League`, `View All Clans`, `Clan: ...`, `Stats`, `Full Standings`, `View`).
+  - All Copy Invite/Clan Code utility buttons, paired with `<Copy size={14} />`.
+  - All inline media/utility/form-row helpers (`Listen Inline`, `Preview`, `Play`, `Load Link`, `Edit Deadlines`, `Add Round`).
+- **`.btn.btn-spotify` (Spotify green button)**: Spotify-branded actions (`Connect Spotify`, `Publish/Regenerate Spotify Playlist`, `Open in Spotify` / `Open Playlist`).
+- **`.btn.btn-danger-ghost` (crimson button)**: destructive or session-ending actions (`Log out`, `Withdraw Pick`).
+- **`.icon-btn`**: circular icon-only controls (modal close, toast dismiss, header profile trigger, track open-in-Spotify, track preview toggle in results panels; toggle `.active` + `aria-pressed` when active).
+
 ## 2. Zero Overflow / Containment Rules (Mobile 320px–390px & Desktop)
 
 - **All cards, panels, modals, and inset boxes** must keep `min-width: 0; max-width: 100%;` (and `overflow-wrap: break-word;` on text containers; `overflow-x: hidden;` on `.modal-card`).

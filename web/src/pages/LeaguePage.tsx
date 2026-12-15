@@ -252,30 +252,31 @@ export function LeaguePage() {
               <ArrowLeft size={15} />
               All Leagues
             </Link>
-            {clan ? (
-              <Link to={`/clan/${clan.id}`} className="btn btn-glass btn-sm">
+            {clan && (
+              <Link to={`/clan/${clan.id}`} className="btn btn-neu btn-sm">
                 <Users size={14} />
                 Clan: {clan.name}
               </Link>
-            ) : (
-              isHost && (
-                <button
-                  type="button"
-                  id="save-clan-btn"
-                  className="btn btn-neu btn-sm"
-                  onClick={() => setSaveClanOpen(true)}
-                >
-                  <Users size={14} />
-                  Save as Clan
-                </button>
-              )
             )}
           </div>
 
-          <button type="button" id="copy-invite-btn" className="btn btn-glass btn-sm" onClick={copyInvite}>
-            <Copy size={14} />
-            Invite Code: <strong style={{ letterSpacing: '0.08em' }}>{league.inviteCode}</strong>
-          </button>
+          <div className="row-gap">
+            <button type="button" id="copy-invite-btn" className="btn btn-neu btn-sm" onClick={copyInvite}>
+              <Copy size={14} />
+              Invite Code: <strong style={{ letterSpacing: '0.08em' }}>{league.inviteCode}</strong>
+            </button>
+            {!clan && isHost && (
+              <button
+                type="button"
+                id="save-clan-btn"
+                className="btn btn-primary btn-sm"
+                onClick={() => setSaveClanOpen(true)}
+              >
+                <Plus size={15} />
+                Save as Clan
+              </button>
+            )}
+          </div>
         </div>
 
         <section className="neu-card">
