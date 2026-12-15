@@ -35,8 +35,10 @@ Buttons performing the same user action MUST share the same `.btn-*` variant and
 - **`.btn.btn-primary` (solid black button)**:
   - All League/Clan creation triggers (`New League`, `Create a League`, `New Clan`, `Create Clan`, `Start New League with Clan`, `Start First Clan League`, `Save as Clan`), paired with `<Plus />` (`size={15}` for `btn-sm`, `size={16}` for empty-state `btn`, `size={17}` for hero `btn`).
   - All Sign In / Auth triggers (`Sign In`, `Sign In or Create Account`).
-  - All primary round workflow CTAs (`Open Round N`, `Open for Submissions`, `Open Submissions`, `Close Submissions & Start Voting`, `Reveal Results`, `Submit Pick` / `Update Pick`, `Cast Ballot` / `Update Ballot`).
+  - All primary round workflow CTAs (`Open Round N`, `Open for Submissions`, `Open Submissions`, `Close Submissions & Start Voting`, `Reveal Results`, `Cast Ballot` / `Update Ballot`).
   - All primary form submit buttons inside modals and forms.
+- **`.btn.btn-purple` / `.btn.btn-inactive`**:
+  - `Submit Pick` / `Update Pick` in `TrackPicker`: uses `.btn.btn-purple` (`--accent-purple`, `#7c58e6`) once a song is selected, and `.btn.btn-inactive` (gray, inactive) before a song is selected.
 - **`.btn.btn-neu` (raised porcelain button)**:
   - All Join / Invite Code triggers (`Join with Invite Code`, `Join Code`, `Join with Code`, `Join Clan`, `Join Invite Code`), paired with `<Ticket />`.
   - All secondary navigation & back links (`All Leagues`, `All Clans`, `Back to JamClan`, `Back to League`, `View All Clans`, `Clan: ...`, `Stats`, `Full Standings`, `View`).

@@ -257,8 +257,8 @@ export function CreateLeagueModal({
               </button>
             </div>
             <p style={{ margin: 0, fontSize: '0.79rem', color: 'var(--ink-secondary)' }}>
-              Write your own round themes. Round 1 opens for submissions right away; additional
-              rounds are queued as drafts.
+              Set all your round themes now — rounds can’t be added after the league is created.
+              Round 1 opens for submissions right away; additional rounds are queued as drafts.
             </p>
 
             <div className="stack-sm">

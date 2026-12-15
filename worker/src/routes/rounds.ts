@@ -1,8 +1,6 @@
 import { Hono } from 'hono';
-import { generateId } from '../lib/crypto';
 import {
   addHoursIso,
-  computeInitialRoundDeadlines,
   normalizePacingMode,
   syncRoundDeadline,
   transitionRoundToVoting,
@@ -63,109 +61,14 @@ function serializeMySubmission(sub: SubmissionRow) {
     durationMs: sub.duration_ms,
     spotifyUrl: sub.spotify_url,
     note: sub.note,
+    hideNoteUntilResults: Boolean(sub.hide_note_until_results),
     createdAt: sub.created_at,
     updatedAt: sub.updated_at,
   };
 }
 
-rounds.post('/leagues/:leagueId/rounds', async (c) => {
-  const user = getAuthUser(c);
-  const leagueId = c.req.param('leagueId');
-
-  const league = await c.env.DB.prepare('SELECT * FROM leagues WHERE id = ?')
-    .bind(leagueId)
-    .first<LeagueRow>();
-  if (!league) {
-    return c.json({ error: 'League not found.' }, 404);
-  }
-  if (league.host_user_id !== user.id) {
-    return c.json({ error: 'Only the league host can create rounds.' }, 403);
-  }
-
-  const body = await c.req.json().catch(() => null);
-  if (!body || typeof body !== 'object') {
-    return c.json({ error: 'Invalid JSON request body.' }, 400);
-  }
-
-  const input = body as Record<string, unknown>;
-  const prompt = typeof input.prompt === 'string' ? input.prompt.trim().slice(0, 120) : '';
-  if (prompt.length < 2) {
-    return c.json({ error: 'Round prompt must be at least 2 characters.' }, 400);
-  }
-
-  const description =
-    typeof input.description === 'string' ? input.description.trim().slice(0, 400) : '';
-  const customOpensAt =
-    typeof input.opensAt === 'string' && input.opensAt.trim() ? input.opensAt.trim() : null;
-  const customSubmissionDeadline =
-    typeof input.submissionDeadline === 'string' && input.submissionDeadline.trim()
-      ? input.submissionDeadline.trim()
-      : null;
-  const customVotingDeadline =
-    typeof input.votingDeadline === 'string' && input.votingDeadline.trim()
-      ? input.votingDeadline.trim()
-      : null;
-  const status: RoundStatus =
-    typeof input.status === 'string' && (input.status === 'DRAFT' || input.status === 'SUBMITTING')
-      ? input.status
-      : 'SUBMITTING';
-
-  const latestRound = await c.env.DB.prepare(
-    'SELECT round_number, voting_deadline FROM rounds WHERE league_id = ? ORDER BY round_number DESC LIMIT 1'
-  )
-    .bind(leagueId)
-    .first<{ round_number: number; voting_deadline: string | null }>();
-  const roundNumber = (latestRound?.round_number ?? 0) + 1;
-
-  const nowDate = new Date();
-  let draftOpensAt = customOpensAt;
-  if (status === 'DRAFT' && !draftOpensAt && latestRound?.voting_deadline) {
-    draftOpensAt = addHoursIso(
-      new Date(latestRound.voting_deadline),
-      Math.max(0, league.break_between_rounds_hours ?? 0)
-    );
-  }
-
-  const { opensAt, submissionDeadline, votingDeadline } = computeInitialRoundDeadlines(
-    league,
-    status,
-    customSubmissionDeadline,
-    customVotingDeadline,
-    nowDate,
-    draftOpensAt
-  );
-
-  const id = generateId();
-  const now = nowDate.toISOString();
-
-  await c.env.DB.prepare(
-    `INSERT INTO rounds (
-      id, league_id, round_number, prompt, description, status,
-      opens_at, submission_deadline, voting_deadline, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  )
-    .bind(
-      id,
-      leagueId,
-      roundNumber,
-      prompt,
-      description,
-      status,
-      opensAt,
-      submissionDeadline,
-      votingDeadline,
-      now,
-      now
-    )
-    .run();
-
-  const created = await c.env.DB.prepare('SELECT * FROM rounds WHERE id = ?')
-    .bind(id)
-    .first<RoundRow>();
-
-  await syncLeagueCompletionAndRelationships(c.env.DB, leagueId, nowDate);
-
-  return c.json({ round: serializeRound(created!) }, 201);
+rounds.post('/leagues/:leagueId/rounds', (c) => {
+  return c.json({ error: 'New rounds cannot be added once a league has been created.' }, 403);
 });
 
 rounds.get('/rounds/:roundId', async (c) => {
@@ -279,18 +182,24 @@ rounds.get('/rounds/:roundId', async (c) => {
   // - RESULTS: return full ranked breakdown with submitters, votes, and comments
   const ballotTracks =
     round.status === 'VOTING'
-      ? submissions.map((s) => ({
-          id: s.id,
-          spotifyTrackId: s.spotify_track_id,
-          trackName: s.track_name,
-          artistNames: s.artist_names,
-          albumName: s.album_name,
-          albumArtUrl: s.album_art_url,
-          durationMs: s.duration_ms,
-          spotifyUrl: s.spotify_url,
-          note: s.note,
-          isOwnSubmission: s.user_id === user.id,
-        }))
+      ? submissions.map((s) => {
+          const hideNote = Boolean(s.hide_note_until_results);
+          const isOwnSubmission = s.user_id === user.id;
+          return {
+            id: s.id,
+            spotifyTrackId: s.spotify_track_id,
+            trackName: s.track_name,
+            artistNames: s.artist_names,
+            albumName: s.album_name,
+            albumArtUrl: s.album_art_url,
+            durationMs: s.duration_ms,
+            spotifyUrl: s.spotify_url,
+            note: hideNote ? '' : s.note,
+            noteHiddenUntilResults:
+              isOwnSubmission && hideNote && s.note.trim().length > 0,
+            isOwnSubmission,
+          };
+        })
       : [];
 
   let liveResults = null;

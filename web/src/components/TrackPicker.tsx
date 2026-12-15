@@ -46,6 +46,9 @@ export function TrackPicker({ roundId, slotIndex, existing, onSaved }: TrackPick
       : null
   );
   const [note, setNote] = useState(existing?.note ?? '');
+  const [hideNoteUntilResults, setHideNoteUntilResults] = useState(
+    Boolean(existing?.hideNoteUntilResults)
+  );
   const [showPreview, setShowPreview] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -62,9 +65,11 @@ export function TrackPicker({ roundId, slotIndex, existing, onSaved }: TrackPick
         spotifyUrl: existing.spotifyUrl,
       });
       setNote(existing.note);
+      setHideNoteUntilResults(Boolean(existing.hideNoteUntilResults));
     } else {
       setSelected(null);
       setNote('');
+      setHideNoteUntilResults(false);
     }
   }, [existing]);
 
@@ -157,6 +162,7 @@ export function TrackPicker({ roundId, slotIndex, existing, onSaved }: TrackPick
         durationMs: selected.durationMs,
         spotifyUrl: selected.spotifyUrl,
         note,
+        hideNoteUntilResults,
       });
       if (!res.autoAdvancedTo) {
         showToast('Submission locked in!', 'success');
@@ -176,6 +182,7 @@ export function TrackPicker({ roundId, slotIndex, existing, onSaved }: TrackPick
       await api.deleteSubmission(roundId, slotIndex);
       setSelected(null);
       setNote('');
+      setHideNoteUntilResults(false);
       showToast('Submission removed', 'info');
       await onSaved();
     } catch (err) {
@@ -322,17 +329,49 @@ export function TrackPicker({ roundId, slotIndex, existing, onSaved }: TrackPick
 
       <div className="field-group">
         <label htmlFor={`track-note-${slotIndex}`} className="field-label">
-          Anonymous Liner Note (optional — revealed during voting & results)
+          Comment (optional)
         </label>
         <input
           id={`track-note-${slotIndex}`}
           className="neu-input"
           type="text"
           maxLength={280}
-          placeholder="Why does this track fit the theme?"
+          placeholder="Leave a comment"
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
+        <div
+          className="neu-tabs"
+          role="radiogroup"
+          aria-label="Comment visibility"
+          style={{ marginTop: 4 }}
+        >
+          <button
+            type="button"
+            id={`track-note-show-${slotIndex}`}
+            role="radio"
+            aria-checked={!hideNoteUntilResults}
+            className={`neu-tab ${!hideNoteUntilResults ? 'active' : ''}`}
+            onClick={() => setHideNoteUntilResults(false)}
+          >
+            Show during voting
+          </button>
+          <button
+            type="button"
+            id={`track-note-hide-${slotIndex}`}
+            role="radio"
+            aria-checked={hideNoteUntilResults}
+            className={`neu-tab ${hideNoteUntilResults ? 'active' : ''}`}
+            onClick={() => setHideNoteUntilResults(true)}
+          >
+            Hide until voting ends
+          </button>
+        </div>
+        <span style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
+          {hideNoteUntilResults
+            ? 'Your comment stays hidden during voting and is revealed once voting ends.'
+            : 'Your comment is shown anonymously with your track before and during voting.'}
+        </span>
       </div>
 
       {error && <div className="error-banner">{error}</div>}
@@ -357,7 +396,7 @@ export function TrackPicker({ roundId, slotIndex, existing, onSaved }: TrackPick
         <button
           type="submit"
           id={`save-submission-btn-${slotIndex}`}
-          className="btn btn-primary"
+          className={`btn ${selected ? 'btn-purple' : 'btn-inactive'}`}
           disabled={saving || !selected}
         >
           {saving ? 'Saving...' : existing ? 'Update Pick' : 'Submit Pick'}

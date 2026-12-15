@@ -54,7 +54,7 @@ describe('JamClan API end-to-end flow', () => {
     });
     const token3 = u3.json.token as string;
 
-    // 2. Host creates a league
+    // 2. Host creates a league with Round 1 included
     const createRes = await api(
       '/api/leagues',
       {
@@ -67,6 +67,12 @@ describe('JamClan API end-to-end flow', () => {
           maxPointsPerSong: 5,
           downvotesPerRound: 1,
           deadlineMode: 'steady',
+          rounds: [
+            {
+              prompt: 'Songs for 2 AM rain',
+              description: 'Moody synths or acoustic gems',
+            },
+          ],
         }),
       },
       token1
@@ -87,22 +93,26 @@ describe('JamClan API end-to-end flow', () => {
       token3
     );
 
-    // 4. Host creates Round 1
-    const rRes = await api(
+    // 4. Fetch Round 1 created at league creation & verify new rounds cannot be added post-creation
+    const initialDetail = await api(`/api/leagues/${league.id}`, {}, token1);
+    const initialRounds = initialDetail.json.rounds as Array<{ id: string; roundNumber: number }>;
+    expect(initialRounds).toHaveLength(1);
+    const round = initialRounds[0];
+
+    const addRoundRes = await api(
       `/api/leagues/${league.id}/rounds`,
       {
         method: 'POST',
         body: JSON.stringify({
-          prompt: 'Songs for 2 AM rain',
-          description: 'Moody synths or acoustic gems',
+          prompt: 'Bonus late round',
         }),
       },
       token1
     );
-    expect(rRes.status).toBe(201);
-    const round = rRes.json.round as { id: string };
+    expect(addRoundRes.status).toBe(403);
+    expect(String(addRoundRes.json.error)).toMatch(/cannot be added/i);
 
-    // 5. Submit tracks
+    // 5. Submit tracks (Maya shows comment during voting, Leo hides comment until voting ends)
     const sub1 = await api(
       `/api/rounds/${round.id}/submission`,
       {
@@ -113,6 +123,7 @@ describe('JamClan API end-to-end flow', () => {
           trackName: 'Never Gonna Give You Up',
           artistNames: 'Rick Astley',
           note: 'Trust the process',
+          hideNoteUntilResults: false,
         }),
       },
       token1
@@ -144,6 +155,8 @@ describe('JamClan API end-to-end flow', () => {
           spotifyTrackId: '7MXVkk9YMctZqd1Srtv4MB',
           trackName: 'Starboy',
           artistNames: 'The Weeknd',
+          note: 'Secret reveal comment',
+          hideNoteUntilResults: true,
         }),
       },
       token2
@@ -165,10 +178,16 @@ describe('JamClan API end-to-end flow', () => {
     );
     expect(sub3.status).toBe(200);
 
-    // During SUBMITTING, user2 must NOT see user1's track
+    // During SUBMITTING, user2 must NOT see user1's track, and sees own note + hide flag
     const submittingView = await api(`/api/rounds/${round.id}`, {}, token2);
     expect(submittingView.json.ballotTracks).toEqual([]);
-    expect((submittingView.json.mySubmissions as unknown[]).length).toBe(1);
+    const mySubs2 = submittingView.json.mySubmissions as Array<{
+      note: string;
+      hideNoteUntilResults: boolean;
+    }>;
+    expect(mySubs2).toHaveLength(1);
+    expect(mySubs2[0].note).toBe('Secret reveal comment');
+    expect(mySubs2[0].hideNoteUntilResults).toBe(true);
 
     // 6. Host transitions to VOTING
     const toVoting = await api(
@@ -178,7 +197,7 @@ describe('JamClan API end-to-end flow', () => {
     );
     expect(toVoting.status).toBe(200);
 
-    // Verify VOTING hides submitter identity (`userId` / `user_id` absent)
+    // Verify VOTING hides submitter identity (`userId` / `user_id` absent) and hides deferred comments
     const voteView1 = await api(`/api/rounds/${round.id}`, {}, token1);
     const ballot = voteView1.json.ballotTracks as Array<Record<string, unknown>>;
     expect(ballot).toHaveLength(3);
@@ -188,6 +207,13 @@ describe('JamClan API end-to-end flow', () => {
       expect(typeof track.isOwnSubmission).toBe('boolean');
     }
     expect(voteView1.json.effectivePointBudget).toBe(10);
+
+    const mayaOnBallot = ballot.find((t) => t.trackName === 'Never Gonna Give You Up')!;
+    const leoOnMayaBallot = ballot.find((t) => t.trackName === 'Starboy')!;
+    expect(mayaOnBallot.note).toBe('Trust the process');
+    expect(mayaOnBallot.noteHiddenUntilResults).toBe(false);
+    expect(leoOnMayaBallot.note).toBe('');
+    expect(leoOnMayaBallot.noteHiddenUntilResults).toBe(false);
 
     // Find own vs other tracks for token1
     const ownTrack = ballot.find((t) => t.isOwnSubmission === true)!;
@@ -225,10 +251,25 @@ describe('JamClan API end-to-end flow', () => {
     );
     expect(vote1.status).toBe(200);
 
-    const voteView2 = await api(`/api/rounds/${round.id}`, {}, token2);
-    const others2 = (voteView2.json.ballotTracks as Array<Record<string, unknown>>).filter(
-      (t) => !t.isOwnSubmission
+    // After Maya votes, liveResults still hides Leo's deferred comment until voting ends
+    const liveView1 = await api(`/api/rounds/${round.id}`, {}, token1);
+    const live1 = liveView1.json.liveResults as Array<{
+      trackName: string;
+      note: string;
+      noteHiddenUntilResults: boolean;
+    }>;
+    expect(live1.find((r) => r.trackName === 'Never Gonna Give You Up')?.note).toBe(
+      'Trust the process'
     );
+    expect(live1.find((r) => r.trackName === 'Starboy')?.note).toBe('');
+
+    const voteView2 = await api(`/api/rounds/${round.id}`, {}, token2);
+    const ballot2 = voteView2.json.ballotTracks as Array<Record<string, unknown>>;
+    const leoOwnOnBallot = ballot2.find((t) => t.isOwnSubmission === true)!;
+    expect(leoOwnOnBallot.note).toBe('');
+    expect(leoOwnOnBallot.noteHiddenUntilResults).toBe(true);
+
+    const others2 = ballot2.filter((t) => !t.isOwnSubmission);
     await api(
       `/api/rounds/${round.id}/votes`,
       {
@@ -261,7 +302,7 @@ describe('JamClan API end-to-end flow', () => {
       token3
     );
 
-    // 7. Reveal RESULTS
+    // 7. Reveal RESULTS — both visible and deferred submission comments are revealed
     const toResults = await api(
       `/api/rounds/${round.id}`,
       { method: 'PATCH', body: JSON.stringify({ status: 'RESULTS' }) },
@@ -270,10 +311,19 @@ describe('JamClan API end-to-end flow', () => {
     expect(toResults.status).toBe(200);
 
     const resultsView = await api(`/api/rounds/${round.id}`, {}, token1);
-    const results = resultsView.json.results as Array<{ totalPoints: number; submitterDisplayName: string }>;
+    const results = resultsView.json.results as Array<{
+      trackName: string;
+      note: string;
+      totalPoints: number;
+      submitterDisplayName: string;
+    }>;
     expect(results).toHaveLength(3);
     expect(results[0].totalPoints).toBe(10);
     expect(results[0].submitterDisplayName).toBeTruthy();
+    expect(results.find((r) => r.trackName === 'Never Gonna Give You Up')?.note).toBe(
+      'Trust the process'
+    );
+    expect(results.find((r) => r.trackName === 'Starboy')?.note).toBe('Secret reveal comment');
 
     // Check league leaderboard updated
     const leagueDetail = await api(`/api/leagues/${league.id}`, {}, token1);

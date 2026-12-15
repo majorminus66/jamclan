@@ -334,4 +334,41 @@ describe('scoring & ballot validation', () => {
       { points: 4, comment: 'Strong pick', isMyVote: true },
     ]);
   });
+
+  it('hides submission comments during live voting when hide_note_until_results is set, and reveals them in final results', () => {
+    const members: LeagueMemberRow[] = [
+      { league_id: 'l1', user_id: 'u1', role: 'host', joined_at: '', display_name: 'Alice', username: 'alice', avatar_hue: 10 },
+      { league_id: 'l1', user_id: 'u2', role: 'member', joined_at: '', display_name: 'Bob', username: 'bob', avatar_hue: 60 },
+    ];
+    const subs: SubmissionRow[] = [
+      {
+        id: 's-visible', round_id: 'r1', user_id: 'u1', slot_index: 0, spotify_track_id: 't1',
+        track_name: 'Open Comment Track', artist_names: 'Artist 1', album_name: '', album_art_url: '', duration_ms: 1000,
+        spotify_url: 'https://open.spotify.com/track/t1', note: 'Visible now', hide_note_until_results: 0, ballot_order: 0, created_at: '', updated_at: '',
+      },
+      {
+        id: 's-hidden', round_id: 'r1', user_id: 'u2', slot_index: 0, spotify_track_id: 't2',
+        track_name: 'Deferred Comment Track', artist_names: 'Artist 2', album_name: '', album_art_url: '', duration_ms: 1000,
+        spotify_url: 'https://open.spotify.com/track/t2', note: 'Reveal at end', hide_note_until_results: 1, ballot_order: 1, created_at: '', updated_at: '',
+      },
+    ];
+    const votes: VoteRow[] = [
+      { id: 'v1', round_id: 'r1', voter_user_id: 'u1', submission_id: 's-hidden', points: 5, comment: '', updated_at: '' },
+      { id: 'v2', round_id: 'r1', voter_user_id: 'u2', submission_id: 's-visible', points: 3, comment: '', updated_at: '' },
+    ];
+
+    const liveForAlice = computeLiveRoundResults(subs, votes, members, 'u1');
+    expect(liveForAlice.find((r) => r.submissionId === 's-visible')?.note).toBe('Visible now');
+    expect(liveForAlice.find((r) => r.submissionId === 's-visible')?.noteHiddenUntilResults).toBe(false);
+    expect(liveForAlice.find((r) => r.submissionId === 's-hidden')?.note).toBe('');
+    expect(liveForAlice.find((r) => r.submissionId === 's-hidden')?.noteHiddenUntilResults).toBe(false);
+
+    const liveForBob = computeLiveRoundResults(subs, votes, members, 'u2');
+    expect(liveForBob.find((r) => r.submissionId === 's-hidden')?.note).toBe('');
+    expect(liveForBob.find((r) => r.submissionId === 's-hidden')?.noteHiddenUntilResults).toBe(true);
+
+    const finalResults = computeRoundResults(subs, votes, members);
+    expect(finalResults.find((r) => r.submissionId === 's-visible')?.note).toBe('Visible now');
+    expect(finalResults.find((r) => r.submissionId === 's-hidden')?.note).toBe('Reveal at end');
+  });
 });

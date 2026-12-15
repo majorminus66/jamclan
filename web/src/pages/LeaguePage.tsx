@@ -45,14 +45,6 @@ const INITIAL_RULES_DRAFT: LeagueRulesDraft = {
   scheduleApplyScope: 'upcoming',
 };
 
-function toIsoOrNull(localDateTime: string): string | null {
-  const trimmed = localDateTime.trim();
-  if (!trimmed) return null;
-  const parsed = new Date(trimmed);
-  if (Number.isNaN(parsed.getTime())) return null;
-  return parsed.toISOString();
-}
-
 export function LeaguePage() {
   const { leagueId = '' } = useParams();
   const navigate = useNavigate();
@@ -65,12 +57,6 @@ export function LeaguePage() {
   const [tab, setTab] = useState<LeagueTab>('current');
   const [saveClanOpen, setSaveClanOpen] = useState(false);
 
-  // New round form
-  const [prompt, setPrompt] = useState('');
-  const [roundDesc, setRoundDesc] = useState('');
-  const [customSubDeadline, setCustomSubDeadline] = useState('');
-  const [customVoteDeadline, setCustomVoteDeadline] = useState('');
-  const [creatingRound, setCreatingRound] = useState(false);
   const [openingDraftId, setOpeningDraftId] = useState<string | null>(null);
 
   // League settings form
@@ -133,31 +119,6 @@ export function LeaguePage() {
       showToast(err instanceof Error ? err.message : 'Could not open round.', 'error');
     } finally {
       setOpeningDraftId(null);
-    }
-  };
-
-  const handleCreateRound = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!data) return;
-    setCreatingRound(true);
-    try {
-      const res = await api.createRound(data.league.id, {
-        prompt,
-        description: roundDesc,
-        submissionDeadline: toIsoOrNull(customSubDeadline),
-        votingDeadline: toIsoOrNull(customVoteDeadline),
-        status: 'SUBMITTING',
-      });
-      setPrompt('');
-      setRoundDesc('');
-      setCustomSubDeadline('');
-      setCustomVoteDeadline('');
-      showToast(`Round ${res.round.roundNumber} opened for submissions!`, 'success');
-      navigate(`/league/${data.league.id}/round/${res.round.id}`);
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not create round.', 'error');
-    } finally {
-      setCreatingRound(false);
     }
   };
 
@@ -490,12 +451,10 @@ export function LeaguePage() {
             ) : (
               <div className="neu-card">
                 <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800 }}>
-                  {isHost ? 'Launch Round 1' : 'No rounds created yet'}
+                  No rounds in this league
                 </h2>
                 <p style={{ margin: '4px 0 0', color: 'var(--ink-secondary)' }}>
-                  {isHost
-                    ? 'Write your first round theme below to open submissions.'
-                    : 'Your host is setting up the first round theme.'}
+                  This league has no scheduled rounds.
                 </p>
               </div>
             )}
@@ -553,92 +512,6 @@ export function LeaguePage() {
                   ))}
                 </div>
               </div>
-            )}
-
-            {isHost && (
-              <form onSubmit={handleCreateRound} className="neu-card stack-md">
-                <div className="row-gap">
-                  <Plus size={18} />
-                  <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800 }}>
-                    Add Round (Round {rounds.length + 1})
-                  </h3>
-                </div>
-                <div className="field-group">
-                  <label htmlFor="new-round-prompt" className="field-label">
-                    Round Theme
-                  </label>
-                  <input
-                    id="new-round-prompt"
-                    className="neu-input"
-                    type="text"
-                    placeholder="Enter round theme"
-                    value={prompt}
-                    onChange={(e) => setPrompt(e.target.value)}
-                    required
-                    minLength={2}
-                  />
-                </div>
-                <div className="field-group">
-                  <label htmlFor="new-round-desc" className="field-label">
-                    Subtitle (optional)
-                  </label>
-                  <input
-                    id="new-round-desc"
-                    className="neu-input"
-                    type="text"
-                    placeholder="Optional subtitle for this round"
-                    value={roundDesc}
-                    onChange={(e) => setRoundDesc(e.target.value)}
-                  />
-                </div>
-                <div className="grid-2">
-                  <div className="field-group">
-                    <label htmlFor="new-round-sub-deadline" className="field-label">
-                      Custom Submission Deadline (optional)
-                    </label>
-                    <input
-                      id="new-round-sub-deadline"
-                      className="neu-input"
-                      type="datetime-local"
-                      value={customSubDeadline}
-                      onChange={(e) => setCustomSubDeadline(e.target.value)}
-                    />
-                  </div>
-                  <div className="field-group">
-                    <label htmlFor="new-round-vote-deadline" className="field-label">
-                      Custom Voting Deadline (optional)
-                    </label>
-                    <input
-                      id="new-round-vote-deadline"
-                      className="neu-input"
-                      type="datetime-local"
-                      value={customVoteDeadline}
-                      onChange={(e) => setCustomVoteDeadline(e.target.value)}
-                    />
-                  </div>
-                </div>
-                <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
-                  {`Leave blank to auto-schedule ${formatDurationWindow(
-                    league.deadlines.submissionDurationHours
-                  )} for submissions and ${formatDurationWindow(
-                    league.deadlines.votingDurationHours
-                  )} for voting (${deadlineModeLabel(league.deadlines.mode)} pacing${
-                    league.deadlines.breakBetweenRoundsHours > 0
-                      ? `, ${formatDurationWindow(league.deadlines.breakBetweenRoundsHours)} break`
-                      : ''
-                  }).`}
-                </p>
-                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                  <button
-                    type="submit"
-                    id="create-round-submit-btn"
-                    className="btn btn-primary"
-                    disabled={creatingRound}
-                  >
-                    {creatingRound ? 'Opening...' : 'Open Round for Submissions'}
-                  </button>
-                </div>
-              </form>
             )}
           </div>
         )}

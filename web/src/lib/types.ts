@@ -115,6 +115,7 @@ export interface SubmissionItem {
   durationMs: number;
   spotifyUrl: string;
   note: string;
+  hideNoteUntilResults?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -129,6 +130,7 @@ export interface BallotTrack {
   durationMs: number;
   spotifyUrl: string;
   note: string;
+  noteHiddenUntilResults?: boolean;
   isOwnSubmission: boolean;
 }
 
@@ -205,6 +207,7 @@ export interface LiveSubmissionResult {
   durationMs: number;
   spotifyUrl: string;
   note: string;
+  noteHiddenUntilResults?: boolean;
   isOwnSubmission: boolean;
   totalPoints: number;
   positivePoints: number;

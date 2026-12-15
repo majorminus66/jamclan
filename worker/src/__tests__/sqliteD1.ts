@@ -9,6 +9,7 @@ const migration002 = readFileSync(join(__dirname, '../../migrations/0002_google_
 const migration003 = readFileSync(join(__dirname, '../../migrations/0003_rules_and_deadlines.sql'), 'utf8');
 const migration004 = readFileSync(join(__dirname, '../../migrations/0004_music_league_pacing.sql'), 'utf8');
 const migration005 = readFileSync(join(__dirname, '../../migrations/0005_groups_and_relationships.sql'), 'utf8');
+const migration006 = readFileSync(join(__dirname, '../../migrations/0006_submission_note_visibility.sql'), 'utf8');
 
 class MockD1PreparedStatement {
   private params: unknown[] = [];
@@ -84,6 +85,7 @@ export function createSqliteD1(): D1Database {
   sqlite.exec(migration003);
   sqlite.exec(migration004);
   sqlite.exec(migration005);
+  sqlite.exec(migration006);
 
   return {
     prepare(query: string) {

@@ -307,6 +307,11 @@ export function VotingBallot({
                   “{track.note}”
                 </div>
               )}
+              {!track.note && track.noteHiddenUntilResults && (
+                <div style={{ fontSize: '0.8rem', color: 'var(--ink-muted)', fontStyle: 'italic' }}>
+                  Your comment is hidden until voting ends.
+                </div>
+              )}
 
               {isPlayerOpen && (
                 <SpotifyEmbed kind="track" spotifyId={track.spotifyTrackId} title={track.trackName} />

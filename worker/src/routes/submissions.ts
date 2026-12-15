@@ -71,6 +71,7 @@ submissions.put('/:roundId/submission', async (c) => {
       ? input.spotifyUrl.trim().slice(0, 300)
       : `https://open.spotify.com/track/${spotifyTrackId}`;
   const note = typeof input.note === 'string' ? input.note.trim().slice(0, 280) : '';
+  const hideNoteUntilResults = input.hideNoteUntilResults ? 1 : 0;
 
   if (!/^[A-Za-z0-9]{10,40}$/.test(spotifyTrackId) || !trackName || !artistNames) {
     return c.json({ error: 'Please select a valid Spotify track.' }, 400);
@@ -103,7 +104,8 @@ submissions.put('/:roundId/submission', async (c) => {
     await c.env.DB.prepare(
       `UPDATE submissions
        SET spotify_track_id = ?, track_name = ?, artist_names = ?, album_name = ?,
-           album_art_url = ?, duration_ms = ?, spotify_url = ?, note = ?, updated_at = ?
+           album_art_url = ?, duration_ms = ?, spotify_url = ?, note = ?,
+           hide_note_until_results = ?, updated_at = ?
        WHERE id = ?`
     )
       .bind(
@@ -115,6 +117,7 @@ submissions.put('/:roundId/submission', async (c) => {
         durationMs,
         spotifyUrl,
         note,
+        hideNoteUntilResults,
         now,
         id
       )
@@ -124,8 +127,8 @@ submissions.put('/:roundId/submission', async (c) => {
       `INSERT INTO submissions (
         id, round_id, user_id, slot_index, spotify_track_id,
         track_name, artist_names, album_name, album_art_url,
-        duration_ms, spotify_url, note, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        duration_ms, spotify_url, note, hide_note_until_results, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(
         id,
@@ -140,6 +143,7 @@ submissions.put('/:roundId/submission', async (c) => {
         durationMs,
         spotifyUrl,
         note,
+        hideNoteUntilResults,
         now,
         now
       )
@@ -165,6 +169,7 @@ submissions.put('/:roundId/submission', async (c) => {
       durationMs,
       spotifyUrl,
       note,
+      hideNoteUntilResults: Boolean(hideNoteUntilResults),
       updatedAt: now,
     },
     autoAdvancedTo,

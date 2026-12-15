@@ -276,6 +276,7 @@ export interface LiveSubmissionResult {
   durationMs: number;
   spotifyUrl: string;
   note: string;
+  noteHiddenUntilResults?: boolean;
   isOwnSubmission: boolean;
   totalPoints: number;
   positivePoints: number;
@@ -414,8 +415,12 @@ export function computeLiveRoundResults(
   members: LeagueMemberRow[],
   viewerUserId: string
 ): LiveSubmissionResult[] {
+  const subById = new Map(submissions.map((s) => [s.id, s]));
   const ranked = computeRoundResults(submissions, votes, members);
   return ranked.map((item) => {
+    const sub = subById.get(item.submissionId);
+    const hideNote = Boolean(sub?.hide_note_until_results);
+    const isOwnSubmission = item.submitterUserId === viewerUserId;
     const ownVote = item.voters.find((v) => v.voterUserId === viewerUserId);
     const anonymousComments: LiveAnonymousComment[] = item.voters
       .filter((v) => v.comment.trim().length > 0)
@@ -437,8 +442,9 @@ export function computeLiveRoundResults(
       albumArtUrl: item.albumArtUrl,
       durationMs: item.durationMs,
       spotifyUrl: item.spotifyUrl,
-      note: item.note,
-      isOwnSubmission: item.submitterUserId === viewerUserId,
+      note: hideNote ? '' : item.note,
+      noteHiddenUntilResults: isOwnSubmission && hideNote && item.note.trim().length > 0,
+      isOwnSubmission,
       totalPoints: item.totalPoints,
       positivePoints: item.positivePoints,
       downvotes: item.downvotes,

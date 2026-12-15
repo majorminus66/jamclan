@@ -256,25 +256,6 @@ export const api = {
   },
 
   // Rounds
-  createRound(
-    leagueId: string,
-    input: {
-      prompt: string;
-      description?: string;
-      opensAt?: string | null;
-      submissionDeadline?: string | null;
-      votingDeadline?: string | null;
-      status?: 'DRAFT' | 'SUBMITTING';
-    }
-  ) {
-    return request<{ round: RoundDetail }>(
-      `/api/leagues/${encodeURIComponent(leagueId)}/rounds`,
-      {
-        method: 'POST',
-        body: JSON.stringify(input),
-      }
-    );
-  },
   getRound(roundId: string) {
     return request<RoundWorkspacePayload>(`/api/rounds/${encodeURIComponent(roundId)}`);
   },
@@ -310,6 +291,7 @@ export const api = {
       durationMs: number;
       spotifyUrl: string;
       note: string;
+      hideNoteUntilResults?: boolean;
     }
   ) {
     return request<{ submission: unknown; autoAdvancedTo?: RoundStatus | null }>(

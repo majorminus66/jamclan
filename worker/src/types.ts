@@ -120,6 +120,7 @@ export interface SubmissionRow {
   duration_ms: number;
   spotify_url: string;
   note: string;
+  hide_note_until_results?: number;
   ballot_order: number | null;
   created_at: string;
   updated_at: string;

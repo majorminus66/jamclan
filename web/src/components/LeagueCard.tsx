@@ -105,9 +105,7 @@ export function LeagueCard({ league }: LeagueCardProps) {
               </span>
             </div>
             <p className="league-round-prompt" style={{ color: 'var(--ink-secondary)' }}>
-              {league.role === 'host'
-                ? 'Create Round 1 to kick off submissions'
-                : 'Waiting on host to launch Round 1'}
+              No rounds scheduled for this league
             </p>
           </>
         )}
