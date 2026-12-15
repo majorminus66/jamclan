@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Clock, FastForward, Zap } from 'lucide-react';
 import type { DeadlineMode, ScheduleApplyScope } from '../lib/types';
 
@@ -44,10 +45,94 @@ function formatBreakHours(hours: number): string {
   return `${hours} hours`;
 }
 
-function clampInt(raw: string, min: number, max: number, fallback: number): number {
-  const n = Math.round(Number(raw));
-  if (!Number.isFinite(n)) return fallback;
-  return Math.max(min, Math.min(max, n));
+function parseClampedInt(raw: string, min: number, max: number): number | null {
+  if (raw === '') return null;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed)) return max;
+  return Math.max(min, Math.min(max, parsed));
+}
+
+interface NumericIntInputProps {
+  id: string;
+  value: number;
+  min: number;
+  max: number;
+  disabled?: boolean;
+  onValueChange: (next: number) => void;
+  onCommit?: (next: number) => void;
+}
+
+function NumericIntInput({
+  id,
+  value,
+  min,
+  max,
+  disabled = false,
+  onValueChange,
+  onCommit,
+}: NumericIntInputProps) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const lastEmittedRef = useRef<number>(value);
+
+  useEffect(() => {
+    if (disabled || value !== lastEmittedRef.current) {
+      lastEmittedRef.current = value;
+      setDraft(null);
+    }
+  }, [value, disabled]);
+
+  const commitDraft = () => {
+    if (draft === null) return;
+    const parsed = parseClampedInt(draft, min, max);
+    const next = parsed ?? Math.max(min, Math.min(max, value));
+    lastEmittedRef.current = next;
+    setDraft(null);
+    if (onCommit) {
+      onCommit(next);
+    } else if (next !== value) {
+      onValueChange(next);
+    }
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      const base =
+        draft !== null && draft !== ''
+          ? (parseClampedInt(draft, min, max) ?? value)
+          : value;
+      const next = Math.max(min, Math.min(max, base + (e.key === 'ArrowUp' ? 1 : -1)));
+      lastEmittedRef.current = next;
+      setDraft(null);
+      (onCommit ?? onValueChange)(next);
+    } else if (e.key === 'Enter') {
+      commitDraft();
+    }
+  };
+
+  return (
+    <input
+      id={id}
+      className="neu-input"
+      type="text"
+      inputMode="numeric"
+      pattern="[0-9]*"
+      autoComplete="off"
+      disabled={disabled}
+      value={disabled ? String(value) : (draft ?? String(value))}
+      onChange={(e) => {
+        const digits = e.target.value.replace(/\D/g, '');
+        setDraft(digits);
+        const parsed = parseClampedInt(digits, min, max);
+        if (parsed !== null && parsed !== value) {
+          lastEmittedRef.current = parsed;
+          onValueChange(parsed);
+        }
+      }}
+      onBlur={commitDraft}
+      onKeyDown={handleKeyDown}
+    />
+  );
 }
 
 const PACING_OPTIONS: Array<{
@@ -98,13 +183,13 @@ export function LeagueRulesFields({
     ? BREAK_CHOICES
     : [...BREAK_CHOICES, value.breakBetweenRoundsHours].sort((a, b) => a - b);
 
-  const updateUpvotes = (nextPoints: number) => {
+  const commitUpvotes = (nextPoints: number) => {
     const pointsPerRound = Math.max(1, Math.min(50, nextPoints));
     const maxPointsPerSong = Math.max(1, Math.min(pointsPerRound, value.maxPointsPerSong));
     onChange({ ...value, pointsPerRound, maxPointsPerSong });
   };
 
-  const updateDownvotes = (nextDownvotes: number) => {
+  const commitDownvotes = (nextDownvotes: number) => {
     const downvotesPerRound = Math.max(0, Math.min(20, nextDownvotes));
     if (downvotesPerRound === 0) {
       onChange({
@@ -148,14 +233,13 @@ export function LeagueRulesFields({
           <label htmlFor={`${idPrefix}-points`} className="field-label">
             Upvote Points / Voter
           </label>
-          <input
+          <NumericIntInput
             id={`${idPrefix}-points`}
-            className="neu-input"
-            type="number"
             min={1}
             max={50}
             value={value.pointsPerRound}
-            onChange={(e) => updateUpvotes(clampInt(e.target.value, 1, 50, value.pointsPerRound))}
+            onValueChange={(pointsPerRound) => onChange({ ...value, pointsPerRound })}
+            onCommit={commitUpvotes}
           />
         </div>
 
@@ -163,19 +247,12 @@ export function LeagueRulesFields({
           <label htmlFor={`${idPrefix}-max-pts`} className="field-label">
             Max Upvotes / Song
           </label>
-          <input
+          <NumericIntInput
             id={`${idPrefix}-max-pts`}
-            className="neu-input"
-            type="number"
             min={1}
-            max={value.pointsPerRound}
+            max={Math.max(1, value.pointsPerRound)}
             value={value.maxPointsPerSong}
-            onChange={(e) =>
-              onChange({
-                ...value,
-                maxPointsPerSong: clampInt(e.target.value, 1, value.pointsPerRound, 1),
-              })
-            }
+            onValueChange={(maxPointsPerSong) => onChange({ ...value, maxPointsPerSong })}
           />
         </div>
       </div>
@@ -185,14 +262,13 @@ export function LeagueRulesFields({
           <label htmlFor={`${idPrefix}-downvotes`} className="field-label">
             Downvote Points / Round (0 = off)
           </label>
-          <input
+          <NumericIntInput
             id={`${idPrefix}-downvotes`}
-            className="neu-input"
-            type="number"
             min={0}
             max={20}
             value={value.downvotesPerRound}
-            onChange={(e) => updateDownvotes(clampInt(e.target.value, 0, 20, 0))}
+            onValueChange={(downvotesPerRound) => onChange({ ...value, downvotesPerRound })}
+            onCommit={commitDownvotes}
           />
         </div>
 
@@ -200,25 +276,13 @@ export function LeagueRulesFields({
           <label htmlFor={`${idPrefix}-max-down`} className="field-label">
             Max Downvotes / Song
           </label>
-          <input
+          <NumericIntInput
             id={`${idPrefix}-max-down`}
-            className="neu-input"
-            type="number"
             min={1}
             max={Math.max(1, value.downvotesPerRound)}
             disabled={value.downvotesPerRound === 0}
             value={value.downvotesPerRound === 0 ? 1 : value.maxDownvotesPerSong}
-            onChange={(e) =>
-              onChange({
-                ...value,
-                maxDownvotesPerSong: clampInt(
-                  e.target.value,
-                  1,
-                  Math.max(1, value.downvotesPerRound),
-                  1
-                ),
-              })
-            }
+            onValueChange={(maxDownvotesPerSong) => onChange({ ...value, maxDownvotesPerSong })}
           />
         </div>
       </div>
