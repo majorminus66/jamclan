@@ -3,6 +3,7 @@ import { generateId } from '../lib/crypto';
 import { generateUniqueInviteCode, normalizeInviteCode } from '../lib/inviteCodes';
 import {
   applyScheduleUpdate,
+  checkEarlyAdvance,
   computeRoundScheduleChain,
   normalizePacingMode,
   syncRoundDeadline,
@@ -10,6 +11,7 @@ import {
 import {
   getLeagueRelationshipsFromDb,
   getUserRelationshipsFromDb,
+  reaggregateUserRelationshipStats,
   syncLeagueCompletionAndRelationships,
 } from '../lib/relationships';
 import { computeLeagueLeaderboard } from '../lib/scoring';
@@ -728,6 +730,105 @@ leagues.patch('/:id', async (c) => {
   }
 
   return c.json({ league: serializeLeague(updated!, 'host') });
+});
+
+leagues.delete('/:id', async (c) => {
+  const user = getAuthUser(c);
+  const leagueId = c.req.param('id');
+
+  const league = await c.env.DB.prepare('SELECT * FROM leagues WHERE id = ?')
+    .bind(leagueId)
+    .first<LeagueRow>();
+  if (!league) {
+    return c.json({ error: 'League not found.' }, 404);
+  }
+  if (league.host_user_id !== user.id) {
+    return c.json({ error: 'Only the league host can delete this league.' }, 403);
+  }
+
+  const pairUsersRes = await c.env.DB.prepare(
+    'SELECT user_id, other_user_id FROM league_pair_stats WHERE league_id = ?'
+  )
+    .bind(leagueId)
+    .all<{ user_id: string; other_user_id: string }>();
+
+  const affectedUsers = new Set<string>();
+  for (const row of pairUsersRes.results ?? []) {
+    affectedUsers.add(row.user_id);
+    affectedUsers.add(row.other_user_id);
+  }
+
+  await c.env.DB.prepare('DELETE FROM leagues WHERE id = ?').bind(leagueId).run();
+
+  if (affectedUsers.size >= 2) {
+    await reaggregateUserRelationshipStats(c.env.DB, Array.from(affectedUsers));
+  }
+
+  return c.json({ deleted: true, id: leagueId });
+});
+
+leagues.post('/:id/leave', async (c) => {
+  const user = getAuthUser(c);
+  const leagueId = c.req.param('id');
+
+  const league = await c.env.DB.prepare('SELECT * FROM leagues WHERE id = ?')
+    .bind(leagueId)
+    .first<LeagueRow>();
+  if (!league) {
+    return c.json({ error: 'League not found.' }, 404);
+  }
+
+  const membership = await c.env.DB.prepare(
+    'SELECT role FROM league_members WHERE league_id = ? AND user_id = ?'
+  )
+    .bind(leagueId, user.id)
+    .first<{ role: string }>();
+  if (!membership) {
+    return c.json({ error: 'You are not a member of this league.' }, 404);
+  }
+
+  if (league.host_user_id === user.id || membership.role === 'host') {
+    return c.json(
+      { error: 'The league host cannot leave the league. Delete the league instead.' },
+      403
+    );
+  }
+
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      `DELETE FROM vote_receipts
+       WHERE voter_user_id = ?
+         AND round_id IN (SELECT id FROM rounds WHERE league_id = ? AND status != 'RESULTS')`
+    ).bind(user.id, leagueId),
+    c.env.DB.prepare(
+      `DELETE FROM votes
+       WHERE voter_user_id = ?
+         AND round_id IN (SELECT id FROM rounds WHERE league_id = ? AND status != 'RESULTS')`
+    ).bind(user.id, leagueId),
+    c.env.DB.prepare(
+      `DELETE FROM submissions
+       WHERE user_id = ?
+         AND round_id IN (SELECT id FROM rounds WHERE league_id = ? AND status != 'RESULTS')`
+    ).bind(user.id, leagueId),
+    c.env.DB.prepare('DELETE FROM league_members WHERE league_id = ? AND user_id = ?').bind(
+      leagueId,
+      user.id
+    ),
+  ]);
+
+  const activeRoundsRes = await c.env.DB.prepare(
+    `SELECT * FROM rounds WHERE league_id = ? AND status IN ('SUBMITTING', 'VOTING')`
+  )
+    .bind(leagueId)
+    .all<RoundRow>();
+
+  for (const activeRound of activeRoundsRes.results ?? []) {
+    if (activeRound.status === 'SUBMITTING' || activeRound.status === 'VOTING') {
+      await checkEarlyAdvance(c.env.DB, activeRound, league, activeRound.status);
+    }
+  }
+
+  return c.json({ left: true, id: leagueId });
 });
 
 export default leagues;

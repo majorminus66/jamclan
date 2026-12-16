@@ -498,4 +498,121 @@ describe('JamClan API end-to-end flow', () => {
     );
     expect(openF1.status).toBe(200);
   });
+
+  it('allows only the host to delete a league and only non-host members to leave a league', async () => {
+    const hostRes = await api('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'hostuser', displayName: 'Host User', password: 'secret1' }),
+    });
+    const hostToken = hostRes.json.token as string;
+
+    const memberRes = await api('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'memberuser', displayName: 'Member User', password: 'secret2' }),
+    });
+    const memberToken = memberRes.json.token as string;
+
+    const outsiderRes = await api('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'outsider', displayName: 'Outsider', password: 'secret3' }),
+    });
+    const outsiderToken = outsiderRes.json.token as string;
+
+    const createRes = await api(
+      '/api/leagues',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'Leave & Delete League',
+          deadlineMode: 'steady',
+          rounds: [{ prompt: 'Round 1' }],
+        }),
+      },
+      hostToken
+    );
+    expect(createRes.status).toBe(201);
+    const league = createRes.json.league as { id: string; inviteCode: string };
+
+    const joinRes = await api(
+      '/api/leagues/join',
+      { method: 'POST', body: JSON.stringify({ inviteCode: league.inviteCode }) },
+      memberToken
+    );
+    expect(joinRes.status).toBe(200);
+
+    // Member submits a track in the open round
+    const detailBefore = await api(`/api/leagues/${league.id}`, {}, memberToken);
+    const round1 = (detailBefore.json.rounds as Array<{ id: string }>)[0];
+    const subRes = await api(
+      `/api/rounds/${round1.id}/submission`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({
+          slotIndex: 0,
+          spotifyTrackId: '5uLU6hMCjMI75M1A2tKUQD',
+          trackName: 'Leaving Song',
+          artistNames: 'Artist',
+          spotifyUrl: 'https://open.spotify.com/track/5uLU6hMCjMI75M1A2tKUQD',
+        }),
+      },
+      memberToken
+    );
+    expect(subRes.status).toBe(200);
+
+    // Non-host cannot delete the league
+    const memberDeleteRes = await api(
+      `/api/leagues/${league.id}`,
+      { method: 'DELETE' },
+      memberToken
+    );
+    expect(memberDeleteRes.status).toBe(403);
+
+    // Host cannot leave the league
+    const hostLeaveRes = await api(
+      `/api/leagues/${league.id}/leave`,
+      { method: 'POST' },
+      hostToken
+    );
+    expect(hostLeaveRes.status).toBe(403);
+
+    // Outsider cannot leave the league
+    const outsiderLeaveRes = await api(
+      `/api/leagues/${league.id}/leave`,
+      { method: 'POST' },
+      outsiderToken
+    );
+    expect(outsiderLeaveRes.status).toBe(404);
+
+    // Non-host member can leave the league
+    const memberLeaveRes = await api(
+      `/api/leagues/${league.id}/leave`,
+      { method: 'POST' },
+      memberToken
+    );
+    expect(memberLeaveRes.status).toBe(200);
+    expect(memberLeaveRes.json.left).toBe(true);
+
+    // Member no longer sees the league and their in-progress submission was removed
+    const memberLeaguesAfter = await api('/api/leagues', {}, memberToken);
+    expect((memberLeaguesAfter.json.leagues as unknown[]).length).toBe(0);
+
+    const hostDetailAfterLeave = await api(`/api/leagues/${league.id}`, {}, hostToken);
+    expect((hostDetailAfterLeave.json.members as unknown[]).length).toBe(1);
+    const roundAfterLeave = (hostDetailAfterLeave.json.rounds as Array<{ submittedCount: number }>)[0];
+    expect(roundAfterLeave.submittedCount).toBe(0);
+
+    // Host can delete the league
+    const hostDeleteRes = await api(
+      `/api/leagues/${league.id}`,
+      { method: 'DELETE' },
+      hostToken
+    );
+    expect(hostDeleteRes.status).toBe(200);
+    expect(hostDeleteRes.json.deleted).toBe(true);
+
+    const getDeletedRes = await api(`/api/leagues/${league.id}`, {}, hostToken);
+    expect(getDeletedRes.status).toBe(404);
+    const hostLeaguesAfter = await api('/api/leagues', {}, hostToken);
+    expect((hostLeaguesAfter.json.leagues as unknown[]).length).toBe(0);
+  });
 });

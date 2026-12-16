@@ -447,88 +447,95 @@ export async function syncLeagueCompletionAndRelationships(
     await db.batch(statements);
   }
 
-  // Re-aggregate persistent cumulative user_relationship_stats for affected users
-  const userIds = Array.from(affectedUsers);
-  if (userIds.length >= 2) {
-    const ph = userIds.map(() => '?').join(',');
-    const aggRes = await db
-      .prepare(
-        `SELECT
-           user_id,
-           other_user_id,
-           COUNT(DISTINCT league_id) AS leagues_together,
-           SUM(points_given) AS points_given,
-           SUM(upvotes_given) AS upvotes_given,
-           SUM(downvotes_given) AS downvotes_given,
-           SUM(rounds_scored) AS rounds_scored,
-           SUM(shared_tracks) AS shared_tracks,
-           SUM(sum_x) AS sum_x,
-           SUM(sum_y) AS sum_y,
-           SUM(sum_x2) AS sum_x2,
-           SUM(sum_y2) AS sum_y2,
-           SUM(sum_xy) AS sum_xy
-         FROM league_pair_stats
-         WHERE user_id IN (${ph}) AND other_user_id IN (${ph})
-         GROUP BY user_id, other_user_id`
-      )
-      .bind(...userIds, ...userIds)
-      .all<{
-        user_id: string;
-        other_user_id: string;
-        leagues_together: number;
-        points_given: number;
-        upvotes_given: number;
-        downvotes_given: number;
-        rounds_scored: number;
-        shared_tracks: number;
-        sum_x: number;
-        sum_y: number;
-        sum_x2: number;
-        sum_y2: number;
-        sum_xy: number;
-      }>();
-
-    const cleanupStatements: D1PreparedStatement[] = [
-      db
-        .prepare(
-          `DELETE FROM user_relationship_stats WHERE user_id IN (${ph}) AND other_user_id IN (${ph})`
-        )
-        .bind(...userIds, ...userIds),
-    ];
-
-    for (const row of aggRes.results ?? []) {
-      cleanupStatements.push(
-        db
-          .prepare(
-            `INSERT INTO user_relationship_stats (
-              user_id, other_user_id, leagues_together,
-              points_given, upvotes_given, downvotes_given, rounds_scored,
-              shared_tracks, sum_x, sum_y, sum_x2, sum_y2, sum_xy, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-          )
-          .bind(
-            row.user_id,
-            row.other_user_id,
-            Number(row.leagues_together),
-            Number(row.points_given),
-            Number(row.upvotes_given),
-            Number(row.downvotes_given),
-            Number(row.rounds_scored),
-            Number(row.shared_tracks),
-            Number(row.sum_x),
-            Number(row.sum_y),
-            Number(row.sum_x2),
-            Number(row.sum_y2),
-            Number(row.sum_xy),
-            nowIso
-          )
-      );
-    }
-
-    await db.batch(cleanupStatements);
-  }
+  await reaggregateUserRelationshipStats(db, Array.from(affectedUsers), nowIso);
 
   return { isCompleted };
+}
+
+export async function reaggregateUserRelationshipStats(
+  db: D1Database,
+  userIds: string[],
+  nowIso = new Date().toISOString()
+): Promise<void> {
+  const uniqueIds = Array.from(new Set(userIds));
+  if (uniqueIds.length < 2) return;
+
+  const ph = uniqueIds.map(() => '?').join(',');
+  const aggRes = await db
+    .prepare(
+      `SELECT
+         user_id,
+         other_user_id,
+         COUNT(DISTINCT league_id) AS leagues_together,
+         SUM(points_given) AS points_given,
+         SUM(upvotes_given) AS upvotes_given,
+         SUM(downvotes_given) AS downvotes_given,
+         SUM(rounds_scored) AS rounds_scored,
+         SUM(shared_tracks) AS shared_tracks,
+         SUM(sum_x) AS sum_x,
+         SUM(sum_y) AS sum_y,
+         SUM(sum_x2) AS sum_x2,
+         SUM(sum_y2) AS sum_y2,
+         SUM(sum_xy) AS sum_xy
+       FROM league_pair_stats
+       WHERE user_id IN (${ph}) AND other_user_id IN (${ph})
+       GROUP BY user_id, other_user_id`
+    )
+    .bind(...uniqueIds, ...uniqueIds)
+    .all<{
+      user_id: string;
+      other_user_id: string;
+      leagues_together: number;
+      points_given: number;
+      upvotes_given: number;
+      downvotes_given: number;
+      rounds_scored: number;
+      shared_tracks: number;
+      sum_x: number;
+      sum_y: number;
+      sum_x2: number;
+      sum_y2: number;
+      sum_xy: number;
+    }>();
+
+  const cleanupStatements: D1PreparedStatement[] = [
+    db
+      .prepare(
+        `DELETE FROM user_relationship_stats WHERE user_id IN (${ph}) AND other_user_id IN (${ph})`
+      )
+      .bind(...uniqueIds, ...uniqueIds),
+  ];
+
+  for (const row of aggRes.results ?? []) {
+    cleanupStatements.push(
+      db
+        .prepare(
+          `INSERT INTO user_relationship_stats (
+            user_id, other_user_id, leagues_together,
+            points_given, upvotes_given, downvotes_given, rounds_scored,
+            shared_tracks, sum_x, sum_y, sum_x2, sum_y2, sum_xy, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .bind(
+          row.user_id,
+          row.other_user_id,
+          Number(row.leagues_together),
+          Number(row.points_given),
+          Number(row.upvotes_given),
+          Number(row.downvotes_given),
+          Number(row.rounds_scored),
+          Number(row.shared_tracks),
+          Number(row.sum_x),
+          Number(row.sum_y),
+          Number(row.sum_x2),
+          Number(row.sum_y2),
+          Number(row.sum_xy),
+          nowIso
+        )
+    );
+  }
+
+  await db.batch(cleanupStatements);
 }
 
 export function fromLeaguePairStatRows(rows: LeaguePairStatRow[]): PairMetricAccumulator[] {

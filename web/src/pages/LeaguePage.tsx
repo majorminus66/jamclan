@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -6,15 +6,20 @@ import {
   Check,
   Clock,
   Copy,
+  LogOut,
+  MoreVertical,
   Plus,
   Settings,
+  Trash2,
   Trophy,
   Users,
+  X,
 } from 'lucide-react';
 import { AvatarChip } from '../components/AvatarChip';
 import { CreateClanModal } from '../components/CreateClanModal';
 import { Leaderboard } from '../components/Leaderboard';
 import { LeagueRulesFields, type LeagueRulesDraft } from '../components/LeagueRulesFields';
+import { Modal } from '../components/Modal';
 import { RelationshipsPanel } from '../components/RelationshipsPanel';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -56,6 +61,12 @@ export function LeaguePage() {
   const [error, setError] = useState('');
   const [tab, setTab] = useState<LeagueTab>('current');
   const [saveClanOpen, setSaveClanOpen] = useState(false);
+  const [leagueMenuOpen, setLeagueMenuOpen] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<'delete' | 'leave' | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const leagueMenuRef = useRef<HTMLDivElement | null>(null);
+  const leagueMenuBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const [openingDraftId, setOpeningDraftId] = useState<string | null>(null);
 
@@ -64,6 +75,36 @@ export function LeaguePage() {
   const [editDesc, setEditDesc] = useState('');
   const [editRules, setEditRules] = useState<LeagueRulesDraft>(INITIAL_RULES_DRAFT);
   const [savingSettings, setSavingSettings] = useState(false);
+
+  useEffect(() => {
+    setLeagueMenuOpen(false);
+    setConfirmAction(null);
+    setActionError('');
+  }, [leagueId]);
+
+  useEffect(() => {
+    if (!leagueMenuOpen) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (leagueMenuRef.current && !leagueMenuRef.current.contains(event.target as Node)) {
+        setLeagueMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setLeagueMenuOpen(false);
+        leagueMenuBtnRef.current?.focus();
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [leagueMenuOpen]);
 
   const loadLeague = useCallback(async () => {
     if (!user || !leagueId) {
@@ -106,6 +147,33 @@ export function LeaguePage() {
     const link = buildInviteLink(data.league.inviteCode);
     await navigator.clipboard.writeText(link).catch(() => {});
     showToast(`Copied invite link (code: ${data.league.inviteCode})`, 'success');
+  };
+
+  const handleConfirmLeagueAction = async () => {
+    if (!data || !confirmAction) return;
+    setActionBusy(true);
+    setActionError('');
+    try {
+      if (confirmAction === 'delete') {
+        await api.deleteLeague(data.league.id);
+        showToast(`Deleted "${data.league.name}"`, 'success');
+      } else {
+        await api.leaveLeague(data.league.id);
+        showToast(`Left "${data.league.name}"`, 'success');
+      }
+      setConfirmAction(null);
+      navigate('/');
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : confirmAction === 'delete'
+            ? 'Could not delete league.'
+            : 'Could not leave league.'
+      );
+    } finally {
+      setActionBusy(false);
+    }
   };
 
   const handleOpenQueuedRound = async (roundId: string, roundNumber: number) => {
@@ -242,8 +310,8 @@ export function LeaguePage() {
         </div>
 
         <section className="neu-card">
-          <div className="row-between" style={{ alignItems: 'flex-start' }}>
-            <div>
+          <div className="league-hero-header">
+            <div className="league-hero-title-wrap">
               <h1 style={{ margin: 0, fontSize: 'clamp(1.7rem, 4vw, 2.35rem)', fontWeight: 800, letterSpacing: '-0.035em' }}>
                 {league.name}
               </h1>
@@ -254,24 +322,83 @@ export function LeaguePage() {
               )}
             </div>
 
-            <div className="row-gap">
-              <span className="phase-pill">
-                {league.rules.songsPerRound} song · +{league.rules.pointsPerRound} pts (max{' '}
-                {league.rules.maxPointsPerSong})
-                {league.rules.downvotesPerRound > 0
-                  ? ` · -${league.rules.downvotesPerRound} down (max -${league.rules.maxDownvotesPerSong})`
-                  : ''}
-              </span>
-              <span className="phase-pill">
-                <Clock size={12} />
-                {deadlineModeLabel(league.deadlines.mode)} pacing ·{' '}
-                {formatDurationWindow(league.deadlines.submissionDurationHours)} submit /{' '}
-                {formatDurationWindow(league.deadlines.votingDurationHours)} vote
-                {league.deadlines.breakBetweenRoundsHours > 0
-                  ? ` · ${formatDurationWindow(league.deadlines.breakBetweenRoundsHours)} break`
-                  : ''}
-              </span>
+            <div className="league-hero-menu-wrap" ref={leagueMenuRef}>
+              <button
+                ref={leagueMenuBtnRef}
+                type="button"
+                id="league-actions-menu-btn"
+                className={`icon-btn ${leagueMenuOpen ? 'active' : ''}`}
+                onClick={() => setLeagueMenuOpen((prev) => !prev)}
+                aria-label="League actions"
+                aria-haspopup="menu"
+                aria-expanded={leagueMenuOpen}
+                aria-pressed={leagueMenuOpen}
+                aria-controls="league-actions-menu"
+                title="League actions"
+              >
+                <MoreVertical size={18} aria-hidden="true" />
+              </button>
+
+              {leagueMenuOpen && (
+                <div
+                  id="league-actions-menu"
+                  role="menu"
+                  aria-label="League actions"
+                  className="league-actions-menu glass-panel-strong"
+                >
+                  {isHost ? (
+                    <button
+                      type="button"
+                      id="delete-league-menu-item"
+                      role="menuitem"
+                      className="btn btn-danger-ghost btn-sm league-actions-menu-item"
+                      onClick={() => {
+                        setLeagueMenuOpen(false);
+                        setActionError('');
+                        setConfirmAction('delete');
+                      }}
+                    >
+                      <Trash2 size={15} aria-hidden="true" />
+                      Delete League
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      id="leave-league-menu-item"
+                      role="menuitem"
+                      className="btn btn-danger-ghost btn-sm league-actions-menu-item"
+                      onClick={() => {
+                        setLeagueMenuOpen(false);
+                        setActionError('');
+                        setConfirmAction('leave');
+                      }}
+                    >
+                      <LogOut size={15} aria-hidden="true" />
+                      Leave League
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
+          </div>
+
+          <div className="row-gap">
+            <span className="phase-pill">
+              {league.rules.songsPerRound} song · +{league.rules.pointsPerRound} pts (max{' '}
+              {league.rules.maxPointsPerSong})
+              {league.rules.downvotesPerRound > 0
+                ? ` · -${league.rules.downvotesPerRound} down (max -${league.rules.maxDownvotesPerSong})`
+                : ''}
+            </span>
+            <span className="phase-pill">
+              <Clock size={12} />
+              {deadlineModeLabel(league.deadlines.mode)} pacing ·{' '}
+              {formatDurationWindow(league.deadlines.submissionDurationHours)} submit /{' '}
+              {formatDurationWindow(league.deadlines.votingDurationHours)} vote
+              {league.deadlines.breakBetweenRoundsHours > 0
+                ? ` · ${formatDurationWindow(league.deadlines.breakBetweenRoundsHours)} break`
+                : ''}
+            </span>
           </div>
 
           <div className="row-between">
@@ -656,6 +783,81 @@ export function LeaguePage() {
           navigate(`/clan/${clanId}`);
         }}
       />
+
+      <Modal open={confirmAction !== null} labelledBy="league-confirm-title">
+        <div className="modal-header">
+          <div className="row-gap">
+            {confirmAction === 'delete' ? (
+              <Trash2 size={18} color="var(--accent-danger)" />
+            ) : (
+              <LogOut size={18} color="var(--accent-danger)" />
+            )}
+            <h2 id="league-confirm-title" className="modal-title">
+              {confirmAction === 'delete' ? 'Delete League' : 'Leave League'}
+            </h2>
+          </div>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => !actionBusy && setConfirmAction(null)}
+            aria-label="Close modal"
+            disabled={actionBusy}
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="stack-md">
+          <p style={{ margin: 0, color: 'var(--ink-secondary)', lineHeight: 1.55 }}>
+            {confirmAction === 'delete' ? (
+              <>
+                Are you sure you want to delete <strong>{league.name}</strong>? This permanently
+                removes all rounds, submissions, votes, and standings for every member and cannot be
+                undone.
+              </>
+            ) : (
+              <>
+                Are you sure you want to leave <strong>{league.name}</strong>? Any in-progress
+                submissions or votes for open rounds will be removed. You can rejoin later with an
+                invite code.
+              </>
+            )}
+          </p>
+
+          {actionError && <div className="error-banner">{actionError}</div>}
+
+          <div className="row-gap" style={{ justifyContent: 'flex-end' }}>
+            <button
+              type="button"
+              id="league-confirm-cancel-btn"
+              className="btn btn-neu btn-sm"
+              onClick={() => setConfirmAction(null)}
+              disabled={actionBusy}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              id="league-confirm-submit-btn"
+              className="btn btn-danger-ghost btn-sm"
+              onClick={() => void handleConfirmLeagueAction()}
+              disabled={actionBusy}
+            >
+              {confirmAction === 'delete' ? (
+                <>
+                  <Trash2 size={15} />
+                  {actionBusy ? 'Deleting...' : 'Delete League'}
+                </>
+              ) : (
+                <>
+                  <LogOut size={15} />
+                  {actionBusy ? 'Leaving...' : 'Leave League'}
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </main>
   );
 }

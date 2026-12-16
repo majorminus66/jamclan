@@ -254,6 +254,22 @@ export const api = {
       }
     );
   },
+  deleteLeague(leagueId: string) {
+    return request<{ deleted: boolean; id: string }>(
+      `/api/leagues/${encodeURIComponent(leagueId)}`,
+      {
+        method: 'DELETE',
+      }
+    );
+  },
+  leaveLeague(leagueId: string) {
+    return request<{ left: boolean; id: string }>(
+      `/api/leagues/${encodeURIComponent(leagueId)}/leave`,
+      {
+        method: 'POST',
+      }
+    );
+  },
 
   // Rounds
   getRound(roundId: string) {
