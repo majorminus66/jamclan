@@ -591,7 +591,7 @@ export function LeaguePage() {
               <div className="neu-card stack-md">
                 <div className="row-between">
                   <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800 }}>
-                    Upcoming Queued Rounds ({queuedDrafts.length})
+                    Upcoming Rounds ({queuedDrafts.length})
                   </h3>
                   <span style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
                     {hasActiveRound
