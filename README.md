@@ -62,7 +62,7 @@ npm run build
    npx wrangler d1 create jamclan-db
    ```
 2. Copy the printed `database_id` into `worker/wrangler.toml`.
-3. Apply all schema migrations in `worker/migrations/` (`0001`–`0005`, including groups & relationships) to remote D1 and set your secrets:
+3. Apply all schema migrations in `worker/migrations/` to remote D1 and set your secrets:
    ```bash
    npm run db:migrate:remote
    npx wrangler secret put SPOTIFY_CLIENT_SECRET
@@ -70,6 +70,7 @@ npm run build
    npx wrangler deploy
    ```
 4. Note your deployed Worker URL (e.g. `https://jamclan-api.<your-subdomain>.workers.dev`).
+5. **Automatic deployments on push to `main`:** `.github/workflows/deploy-worker.yml` automatically runs Worker typechecking/tests, applies pending remote D1 migrations, and deploys `jamclan-api` whenever `worker/**` changes on `main` (or via manual workflow dispatch). To enable it, add `CLOUDFLARE_API_TOKEN` (with **Edit Cloudflare Workers** and **Account → D1 → Edit** permissions) under GitHub **Settings → Secrets and variables → Actions → Secrets** (and optionally set `CLOUDFLARE_ACCOUNT_ID` in Actions Variables or Secrets).
 
 ### D. GitHub Pages (\$0 Free Tier)
 1. Ensure `majorminus66/jamclan` is **Public** on GitHub (free GitHub Pages requires a public repo).
