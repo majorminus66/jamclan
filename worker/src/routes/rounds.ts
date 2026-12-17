@@ -377,6 +377,12 @@ rounds.patch('/rounds/:roundId', async (c) => {
       return c.json({ error: 'Invalid round status.' }, 400);
     }
     nextStatus = input.status as RoundStatus;
+    if (round.status === 'VOTING' && nextStatus === 'RESULTS') {
+      return c.json(
+        { error: 'Results are revealed automatically once voting is complete.' },
+        400
+      );
+    }
   }
 
   const nowDate = new Date();

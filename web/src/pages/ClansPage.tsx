@@ -134,7 +134,20 @@ export function ClansPage() {
         ) : (
           <div className="leagues-grid">
             {clans.map((c) => (
-              <div key={c.id} className="neu-card" style={{ justifyContent: 'space-between' }}>
+              <div
+                key={c.id}
+                className="neu-card"
+                style={{ justifyContent: 'space-between', cursor: 'pointer' }}
+                role="link"
+                tabIndex={0}
+                onClick={() => navigate(`/clan/${c.id}`)}
+                onKeyDown={(e) => {
+                  if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    navigate(`/clan/${c.id}`);
+                  }
+                }}
+              >
                 <div className="stack-sm">
                   <div className="league-card-top">
                     <div style={{ minWidth: 0 }}>
@@ -194,7 +207,10 @@ export function ClansPage() {
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"
-                      onClick={() => setCreateLeagueForClanId(c.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setCreateLeagueForClanId(c.id);
+                      }}
                     >
                       <Plus size={15} />
                       New League

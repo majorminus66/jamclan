@@ -236,7 +236,8 @@ describe('Live voting results, relationships persistence & clans', () => {
     expect(v3.status).toBe(200);
 
     // Host reveals results -> completes League 1 -> triggers relationship stats calculation!
-    await api(`/api/rounds/${r1Id}`, { method: 'PATCH', body: JSON.stringify({ status: 'RESULTS' }) }, u1.token);
+    await env.DB.prepare('UPDATE rounds SET voting_deadline = ? WHERE id = ?').bind('2020-01-01T00:00:00.000Z', r1Id).run();
+    await api(`/api/rounds/${r1Id}`, {}, u1.token);
 
     const l1Finished = await api(`/api/leagues/${l1.id}`, {}, u1.token);
     expect(l1Finished.json.isCompleted).toBe(true);

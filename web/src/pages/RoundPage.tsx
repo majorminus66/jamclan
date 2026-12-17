@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, Clock, ListMusic, Lock, Sparkles, Trophy } from 'lucide-react';
+import { ArrowLeft, Check, Clock, ListMusic, Lock, Sparkles } from 'lucide-react';
 import { AvatarChip } from '../components/AvatarChip';
 import { LiveResultsPanel } from '../components/LiveResultsPanel';
 import { ResultsReveal } from '../components/ResultsReveal';
@@ -383,16 +383,6 @@ export function RoundPage() {
                             : 'Connect Spotify to Publish Playlist'}
                     </button>
 
-                    <button
-                      type="button"
-                      id="host-reveal-results-btn"
-                      className="btn btn-primary btn-sm"
-                      disabled={phaseBusy}
-                      onClick={() => void handleTransition('RESULTS')}
-                    >
-                      <Trophy size={14} />
-                      Reveal Results
-                    </button>
                   </>
                 )}
               </div>

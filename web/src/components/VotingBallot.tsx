@@ -43,6 +43,7 @@ export function VotingBallot({
   const [showPlaylistEmbed, setShowPlaylistEmbed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   useEffect(() => {
     const nextPts: Record<string, number> = {};
@@ -112,6 +113,7 @@ export function VotingBallot({
   };
 
   const handleSubmitBallot = async () => {
+    setConfirmOpen(false);
     setError('');
     setSaving(true);
     try {
@@ -126,7 +128,7 @@ export function VotingBallot({
 
       const res = await api.submitVotes(roundId, entries);
       if (!res.autoAdvancedTo) {
-        showToast(hasVoted ? 'Ballot updated!' : 'Ballot submitted!', 'success');
+        showToast('Ballot submitted!', 'success');
       }
       await onVoted(res.autoAdvancedTo, res.nextRoundOpenedId);
     } catch (err) {
@@ -216,7 +218,7 @@ export function VotingBallot({
           {hasVoted && (
             <span className="phase-pill phase-RESULTS">
               <CheckCircle2 size={14} />
-              Ballot Saved
+              Ballot Submitted (final)
             </span>
           )}
         </div>
@@ -225,8 +227,8 @@ export function VotingBallot({
           type="button"
           id="submit-ballot-btn"
           className="btn btn-primary"
-          disabled={saving || !readyToSubmit}
-          onClick={handleSubmitBallot}
+          disabled={saving || !readyToSubmit || hasVoted}
+          onClick={() => setConfirmOpen(true)}
         >
           {saving
             ? 'Submitting...'
@@ -235,12 +237,52 @@ export function VotingBallot({
               : otherTracksCount > 0 && !downvotesSatisfied
                 ? `Assign ${remainingDownvotes} more downvote${remainingDownvotes === 1 ? '' : 's'}`
                 : hasVoted
-                  ? 'Update Ballot'
+                  ? 'Ballot Locked'
                   : 'Cast Ballot'}
         </button>
       </div>
 
       {error && <div className="error-banner">{error}</div>}
+
+      {confirmOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-ballot-title"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1000,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+            background: 'rgba(0,0,0,0.45)',
+          }}
+        >
+          <div className="neu-card stack-md" style={{ maxWidth: 420, width: '100%' }}>
+            <h3 id="confirm-ballot-title" style={{ margin: 0 }}>
+              Submit final ballot?
+            </h3>
+            <p style={{ margin: 0, color: 'var(--ink-secondary)' }}>
+              Once submitted, your votes are final and cannot be changed.
+            </p>
+            <div className="row-gap" style={{ justifyContent: 'flex-end' }}>
+              <button type="button" className="btn btn-neu" onClick={() => setConfirmOpen(false)}>
+                Go back
+              </button>
+              <button
+                type="button"
+                id="confirm-submit-ballot-btn"
+                className="btn btn-primary"
+                onClick={handleSubmitBallot}
+              >
+                Yes, submit
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="stack-md">
         {ballotTracks.map((track, idx) => {

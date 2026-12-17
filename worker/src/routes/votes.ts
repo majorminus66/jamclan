@@ -42,6 +42,15 @@ votes.put('/:roundId/votes', async (c) => {
     return c.json({ error: 'Voting is not currently open for this round.' }, 400);
   }
 
+  const existingReceipt = await c.env.DB.prepare(
+    'SELECT 1 AS ok FROM vote_receipts WHERE round_id = ? AND voter_user_id = ?'
+  )
+    .bind(roundId, user.id)
+    .first();
+  if (existingReceipt) {
+    return c.json({ error: 'Your ballot has already been submitted and cannot be changed.' }, 409);
+  }
+
   const body = await c.req.json().catch(() => null);
   if (!body || typeof body !== 'object' || !Array.isArray((body as { votes?: unknown }).votes)) {
     return c.json({ error: 'Request body must contain a votes array.' }, 400);

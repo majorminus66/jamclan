@@ -303,11 +303,7 @@ describe('JamClan API end-to-end flow', () => {
     );
 
     // 7. Reveal RESULTS — both visible and deferred submission comments are revealed
-    const toResults = await api(
-      `/api/rounds/${round.id}`,
-      { method: 'PATCH', body: JSON.stringify({ status: 'RESULTS' }) },
-      token1
-    );
+    const toResults = await (async () => { await env.DB.prepare('UPDATE rounds SET voting_deadline = ? WHERE id = ?').bind('2020-01-01T00:00:00.000Z', round.id).run(); return api(`/api/rounds/${round.id}`, {}, token1); })();
     expect(toResults.status).toBe(200);
 
     const resultsView = await api(`/api/rounds/${round.id}`, {}, token1);
@@ -437,11 +433,7 @@ describe('JamClan API end-to-end flow', () => {
     expect(String(hostOpenWhileVote.json.error)).toMatch(/voting/i);
 
     // Complete Round 1 (RESULTS) -> now Round 2 can be opened
-    const toResults = await api(
-      `/api/rounds/${round1.id}`,
-      { method: 'PATCH', body: JSON.stringify({ status: 'RESULTS' }) },
-      hostToken
-    );
+    const toResults = await (async () => { await env.DB.prepare('UPDATE rounds SET voting_deadline = ? WHERE id = ?').bind('2020-01-01T00:00:00.000Z', round1.id).run(); return api(`/api/rounds/${round1.id}`, {}, hostToken); })();
     expect(toResults.status).toBe(200);
 
     const round2ViewDone = await api(`/api/rounds/${round2.id}`, {}, hostToken);

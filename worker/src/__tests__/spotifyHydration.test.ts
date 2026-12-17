@@ -185,11 +185,7 @@ describe('Spotify batch track lookup & lazy submission art hydration', () => {
       { method: 'PATCH', body: JSON.stringify({ status: 'VOTING' }) },
       token
     );
-    await api(
-      `/api/rounds/${roundId}`,
-      { method: 'PATCH', body: JSON.stringify({ status: 'RESULTS' }) },
-      token
-    );
+    await (async () => { await db.prepare('UPDATE rounds SET voting_deadline = ? WHERE id = ?').bind('2020-01-01T00:00:00.000Z', roundId).run(); return api(`/api/rounds/${roundId}`, {}, token); })();
 
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
@@ -313,7 +309,7 @@ describe('Spotify batch track lookup & lazy submission art hydration', () => {
       token
     );
     await api(`/api/rounds/${roundId}`, { method: 'PATCH', body: JSON.stringify({ status: 'VOTING' }) }, token);
-    await api(`/api/rounds/${roundId}`, { method: 'PATCH', body: JSON.stringify({ status: 'RESULTS' }) }, token);
+    await (async () => { await db.prepare('UPDATE rounds SET voting_deadline = ? WHERE id = ?').bind('2020-01-01T00:00:00.000Z', roundId).run(); return api(`/api/rounds/${roundId}`, {}, token); })();
 
     vi.stubGlobal(
       'fetch',
