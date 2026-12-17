@@ -12,6 +12,7 @@ import {
   computeLiveRoundResults,
   computeRoundResults,
 } from '../lib/scoring';
+import { hydrateMissingSubmissionArt } from '../lib/spotifyApp';
 import { getAuthUser, requireAuth } from '../middleware/auth';
 import type {
   AppVariables,
@@ -150,7 +151,18 @@ rounds.get('/rounds/:roundId', async (c) => {
   )
     .bind(roundId)
     .all<SubmissionRow>();
-  const submissions = subsRes.results ?? [];
+  let submissions = subsRes.results ?? [];
+
+  if (round.status === 'VOTING' || round.status === 'RESULTS') {
+    submissions = await hydrateMissingSubmissionArt(c.env.DB, c.env, submissions);
+  } else {
+    const ownSubmissions = submissions.filter((s) => s.user_id === user.id);
+    if (ownSubmissions.some((s) => !s.album_art_url?.trim())) {
+      const hydratedOwn = await hydrateMissingSubmissionArt(c.env.DB, c.env, ownSubmissions);
+      const byId = new Map(hydratedOwn.map((s) => [s.id, s]));
+      submissions = submissions.map((s) => byId.get(s.id) ?? s);
+    }
+  }
 
   const receiptsRes = await c.env.DB.prepare('SELECT * FROM vote_receipts WHERE round_id = ?')
     .bind(roundId)

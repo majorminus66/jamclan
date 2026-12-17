@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import { formatDuration } from '../lib/format';
 import { searchSpotifyWithUserToken } from '../lib/spotifyPkce';
 import type { RoundStatus, SpotifyTrackSummary, SubmissionItem } from '../lib/types';
+import { AlbumArt } from './AlbumArt';
 import { SpotifyEmbed } from './SpotifyEmbed';
 
 interface TrackPickerProps {
@@ -273,11 +274,7 @@ export function TrackPicker({ roundId, slotIndex, existing, onSaved }: TrackPick
               }}
               className="track-row"
             >
-              {track.albumArtUrl ? (
-                <img src={track.albumArtUrl} alt="" className="track-art" />
-              ) : (
-                <div className="track-art" />
-              )}
+              <AlbumArt url={track.albumArtUrl} trackName={track.name} />
               <div className="track-meta">
                 <p className="track-title">{track.name}</p>
                 <p className="track-artist">
@@ -299,11 +296,7 @@ export function TrackPicker({ roundId, slotIndex, existing, onSaved }: TrackPick
         <div className="neu-inset stack-sm" style={{ padding: 14 }}>
           <div className="row-between">
             <div className="row-gap" style={{ minWidth: 0, flex: 1 }}>
-              {selected.albumArtUrl ? (
-                <img src={selected.albumArtUrl} alt="" className="track-art" />
-              ) : (
-                <div className="track-art" />
-              )}
+              <AlbumArt url={selected.albumArtUrl} trackName={selected.name} />
               <div className="track-meta">
                 <p className="track-title">{selected.name}</p>
                 <p className="track-artist">

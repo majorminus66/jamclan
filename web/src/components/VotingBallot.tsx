@@ -4,6 +4,7 @@ import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
 import { formatDuration } from '../lib/format';
 import type { BallotTrack, LeagueRules, RoundStatus, VoteEntry } from '../lib/types';
+import { AlbumArt } from './AlbumArt';
 import { SpotifyEmbed } from './SpotifyEmbed';
 
 interface VotingBallotProps {
@@ -247,64 +248,57 @@ export function VotingBallot({
           const isPlayerOpen = Boolean(openPlayers[track.id]);
 
           return (
-            <article key={track.id} className="neu-card" style={{ padding: 20, gap: 14 }}>
-              <div className="row-between" style={{ alignItems: 'flex-start' }}>
-                <div className="row-gap" style={{ minWidth: 0, flex: 1 }}>
-                  <span
-                    className="rank-badge tabular-nums"
-                    style={{ width: 30, height: 30, fontSize: '0.8rem' }}
-                  >
-                    {idx + 1}
-                  </span>
-                  {track.albumArtUrl ? (
-                    <img src={track.albumArtUrl} alt="" className="track-art" />
-                  ) : (
-                    <div className="track-art" />
-                  )}
-                  <div className="track-meta">
-                    <p className="track-title">{track.trackName}</p>
-                    <p className="track-artist">
-                      {track.artistNames}
-                      {track.durationMs > 0 ? ` · ${formatDuration(track.durationMs)}` : ''}
-                    </p>
-                  </div>
+            <article key={track.id} className="neu-card result-card">
+              <div className="result-card-header">
+                <span
+                  className="rank-badge tabular-nums result-card-rank"
+                  style={{ width: 30, height: 30, fontSize: '0.8rem' }}
+                >
+                  {idx + 1}
+                </span>
+                <AlbumArt
+                  url={track.albumArtUrl}
+                  trackName={track.trackName}
+                  className="result-card-art"
+                />
+                <div className="result-card-meta">
+                  <p className="result-track-title">{track.trackName}</p>
+                  <p className="result-track-artist">
+                    {track.artistNames}
+                    {track.durationMs > 0 ? ` · ${formatDuration(track.durationMs)}` : ''}
+                  </p>
                 </div>
 
-                <div className="row-gap">
-                  <button
-                    type="button"
-                    className="btn btn-neu btn-sm"
-                    onClick={() =>
-                      setOpenPlayers((prev) => ({ ...prev, [track.id]: !prev[track.id] }))
-                    }
-                  >
-                    <Play size={13} />
-                    {isPlayerOpen ? 'Close' : 'Play'}
-                  </button>
-                  <a
-                    href={track.spotifyUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="icon-btn"
-                    title="Open track in Spotify"
-                    aria-label={`Open ${track.trackName} in Spotify`}
-                  >
-                    <ExternalLink size={15} />
-                  </a>
+                <div className="result-card-actions">
+                  <div className="result-card-buttons">
+                    <button
+                      type="button"
+                      className="btn btn-neu btn-sm"
+                      onClick={() =>
+                        setOpenPlayers((prev) => ({ ...prev, [track.id]: !prev[track.id] }))
+                      }
+                    >
+                      <Play size={13} />
+                      {isPlayerOpen ? 'Close' : 'Play'}
+                    </button>
+                    <a
+                      href={track.spotifyUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="icon-btn"
+                      title="Open track in Spotify"
+                      aria-label={`Open ${track.trackName} in Spotify`}
+                    >
+                      <ExternalLink size={15} />
+                    </a>
+                  </div>
                 </div>
               </div>
 
               {track.note && (
-                <div
-                  className="neu-inset"
-                  style={{
-                    padding: '10px 14px',
-                    fontSize: '0.86rem',
-                    color: 'var(--ink-secondary)',
-                    fontStyle: 'italic',
-                  }}
-                >
-                  “{track.note}”
+                <div className="neu-inset result-note-box">
+                  <span className="result-note-label">Submitter note</span>
+                  <p className="result-note-text">{track.note}</p>
                 </div>
               )}
               {!track.note && track.noteHiddenUntilResults && (

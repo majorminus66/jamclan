@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ExternalLink, Eye, MessageSquare, Play, Sparkles } from 'lucide-react';
+import { ExternalLink, Eye, Play, Sparkles } from 'lucide-react';
 import type { LiveSubmissionResult } from '../lib/types';
+import { AlbumArt } from './AlbumArt';
 import { SpotifyEmbed } from './SpotifyEmbed';
 
 interface LiveResultsPanelProps {
@@ -98,20 +99,26 @@ export function LiveResultsPanel({
                   : '';
 
           return (
-            <article key={item.submissionId} className="neu-card" style={{ padding: 20, gap: 12 }}>
-              <div className="row-between" style={{ alignItems: 'flex-start' }}>
-                <div className="row-gap" style={{ minWidth: 0, flex: 1 }}>
-                  <span className={`rank-badge tabular-nums ${rankClass}`}>#{item.rank}</span>
+            <article key={item.submissionId} className="neu-card result-card">
+              <div className="result-card-header">
+                <span className={`rank-badge tabular-nums result-card-rank ${rankClass}`}>
+                  #{item.rank}
+                </span>
 
-                  {item.albumArtUrl ? (
-                    <img src={item.albumArtUrl} alt="" className="track-art" />
-                  ) : (
-                    <div className="track-art" />
-                  )}
+                <AlbumArt
+                  url={item.albumArtUrl}
+                  trackName={item.trackName}
+                  className="result-card-art"
+                />
 
-                  <div className="track-meta">
-                    <div className="row-gap" style={{ gap: 8 }}>
-                      <p className="track-title" style={{ margin: 0 }}>{item.trackName}</p>
+                <div className="result-card-meta">
+                  <h3 className="result-track-title">{item.trackName}</h3>
+                  <p className="result-track-artist">
+                    {item.artistNames}
+                    {item.albumName ? ` · ${item.albumName}` : ''}
+                  </p>
+                  {(item.isOwnSubmission || tieBadge) && (
+                    <div className="result-meta-footer">
                       {item.isOwnSubmission && (
                         <span className="phase-pill phase-RESULTS">Your Pick</span>
                       )}
@@ -122,19 +129,15 @@ export function LiveResultsPanel({
                         </span>
                       )}
                     </div>
-                    <p className="track-artist">{item.artistNames}</p>
-                  </div>
+                  )}
                 </div>
 
-                <div className="row-gap">
-                  <div style={{ textAlign: 'right' }}>
-                    <div
-                      className="tabular-nums"
-                      style={{ fontSize: '1.3rem', fontWeight: 800, lineHeight: 1 }}
-                    >
+                <div className="result-card-actions">
+                  <div className="result-score-block">
+                    <div className="result-score-total tabular-nums">
                       {item.totalPoints} pts
                     </div>
-                    <div style={{ fontSize: '0.76rem', color: 'var(--ink-muted)', marginTop: 3 }}>
+                    <div className="result-score-sub">
                       {item.voterCount} voter{item.voterCount === 1 ? '' : 's'}
                       {item.downvotes > 0 ? ` · -${item.downvotes} down` : ''}
                       {item.myPoints !== null && item.myPoints !== 0
@@ -143,45 +146,40 @@ export function LiveResultsPanel({
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    className={`icon-btn${isPlayerOpen ? ' active' : ''}`}
-                    aria-pressed={isPlayerOpen}
-                    onClick={() =>
-                      setOpenPlayers((prev) => ({
-                        ...prev,
-                        [item.submissionId]: !prev[item.submissionId],
-                      }))
-                    }
-                    title="Preview song"
-                    aria-label={`Play ${item.trackName}`}
-                  >
-                    <Play size={14} />
-                  </button>
-                  <a
-                    href={item.spotifyUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="icon-btn"
-                    title="Open in Spotify"
-                    aria-label={`Open ${item.trackName} in Spotify`}
-                  >
-                    <ExternalLink size={14} />
-                  </a>
+                  <div className="result-card-buttons">
+                    <button
+                      type="button"
+                      className={`icon-btn${isPlayerOpen ? ' active' : ''}`}
+                      aria-pressed={isPlayerOpen}
+                      onClick={() =>
+                        setOpenPlayers((prev) => ({
+                          ...prev,
+                          [item.submissionId]: !prev[item.submissionId],
+                        }))
+                      }
+                      title="Preview song"
+                      aria-label={`Play ${item.trackName}`}
+                    >
+                      <Play size={14} />
+                    </button>
+                    <a
+                      href={item.spotifyUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="icon-btn"
+                      title="Open in Spotify"
+                      aria-label={`Open ${item.trackName} in Spotify`}
+                    >
+                      <ExternalLink size={14} />
+                    </a>
+                  </div>
                 </div>
               </div>
 
               {item.note && (
-                <div
-                  className="neu-inset"
-                  style={{
-                    padding: '9px 13px',
-                    fontSize: '0.84rem',
-                    color: 'var(--ink-secondary)',
-                    fontStyle: 'italic',
-                  }}
-                >
-                  “{item.note}”
+                <div className="neu-inset result-note-box">
+                  <span className="result-note-label">Submitter note</span>
+                  <p className="result-note-text">{item.note}</p>
                 </div>
               )}
               {!item.note && item.noteHiddenUntilResults && (
@@ -195,36 +193,33 @@ export function LiveResultsPanel({
               )}
 
               {item.anonymousComments.length > 0 && (
-                <div className="stack-sm">
-                  {item.anonymousComments.map((c, idx) => (
-                    <div
-                      key={idx}
-                      className="row-between"
-                      style={{
-                        fontSize: '0.84rem',
-                        padding: '7px 12px',
-                        borderRadius: 12,
-                        background: 'rgba(255, 255, 255, 0.45)',
-                      }}
-                    >
-                      <div className="row-gap" style={{ gap: 7, color: 'var(--ink-secondary)' }}>
-                        <MessageSquare size={12} />
-                        <span>“{c.comment}”</span>
-                        <span style={{ fontSize: '0.76rem', color: 'var(--ink-muted)', fontWeight: 700 }}>
-                          {c.isMyVote ? '(You)' : '(Anonymous)'}
-                        </span>
-                      </div>
-                      <span
-                        className="tabular-nums"
-                        style={{
-                          fontWeight: 800,
-                          color: c.points < 0 ? 'var(--accent-danger)' : 'var(--ink-primary)',
-                        }}
+                <div className="result-voters-list">
+                  {item.anonymousComments.map((c, idx) => {
+                    const commentText = c.comment.trim();
+                    const scoreClass =
+                      c.points > 0
+                        ? 'is-positive'
+                        : c.points < 0
+                          ? 'is-negative'
+                          : 'is-neutral';
+
+                    return (
+                      <div
+                        key={idx}
+                        className={`result-voter-row${commentText ? ' has-comment' : ''}`}
                       >
-                        {c.points > 0 ? `+${c.points}` : c.points}
-                      </span>
-                    </div>
-                  ))}
+                        <div className="result-voter-header">
+                          <span className="result-voter-name" style={{ color: 'var(--ink-secondary)' }}>
+                            {c.isMyVote ? 'You' : 'Anonymous'}
+                          </span>
+                          <span className={`result-vote-badge tabular-nums ${scoreClass}`}>
+                            {c.points > 0 ? `+${c.points}` : c.points}
+                          </span>
+                        </div>
+                        {commentText && <p className="result-voter-comment">{commentText}</p>}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </article>

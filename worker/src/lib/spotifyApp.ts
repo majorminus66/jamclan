@@ -1,4 +1,4 @@
-import type { Env, SpotifyTrackSummary } from '../types';
+import type { Env, SpotifyTrackSummary, SubmissionRow } from '../types';
 
 interface CachedAppToken {
   token: string;
@@ -6,6 +6,10 @@ interface CachedAppToken {
 }
 
 let cachedToken: CachedAppToken | null = null;
+
+export function resetSpotifyTokenCache(): void {
+  cachedToken = null;
+}
 
 interface SpotifyApiImage {
   url: string;
@@ -72,11 +76,15 @@ function mapTrackObject(track: SpotifyApiTrack): SpotifyTrackSummary {
   };
 }
 
-async function getAppAccessToken(env: Env): Promise<string | null> {
+async function getAppAccessToken(env: Env, forceRefresh = false): Promise<string | null> {
   const secret = env.SPOTIFY_CLIENT_SECRET?.trim();
   const clientId = env.SPOTIFY_CLIENT_ID?.trim();
   if (!secret || !clientId) {
     return null;
+  }
+
+  if (forceRefresh) {
+    cachedToken = null;
   }
 
   if (cachedToken && cachedToken.expiresAtMs > Date.now() + 60_000) {
@@ -180,10 +188,164 @@ export async function getSpotifyTrackById(
     const res = await fetch(`https://api.spotify.com/v1/tracks/${encodeURIComponent(trackId)}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
+    if (res.status === 401) {
+      cachedToken = null;
+    }
     if (res.ok) {
       const track = (await res.json()) as SpotifyApiTrack;
       return mapTrackObject(track);
     }
   }
   return resolveTrackViaOembed(trackId);
+}
+
+export async function getSpotifyTracksByIds(
+  env: Env,
+  trackIds: string[]
+): Promise<Map<string, SpotifyTrackSummary>> {
+  const result = new Map<string, SpotifyTrackSummary>();
+  const uniqueIds = Array.from(
+    new Set(
+      trackIds
+        .map((id) => id.trim())
+        .filter((id) => /^[A-Za-z0-9]{10,40}$/.test(id))
+    )
+  );
+  if (uniqueIds.length === 0) {
+    return result;
+  }
+
+  let token = await getAppAccessToken(env);
+  if (!token) {
+    return result;
+  }
+
+  for (let offset = 0; offset < uniqueIds.length; offset += 50) {
+    const chunk = uniqueIds.slice(offset, offset + 50);
+    const url = `https://api.spotify.com/v1/tracks?ids=${chunk.map(encodeURIComponent).join(',')}`;
+
+    let res = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    if (res.status === 401) {
+      const refreshed = await getAppAccessToken(env, true);
+      if (!refreshed) {
+        break;
+      }
+      token = refreshed;
+      res = await fetch(url, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+    }
+
+    if (!res.ok) {
+      if (res.status === 403 || res.status === 429) {
+        break;
+      }
+      continue;
+    }
+
+    const data = (await res.json()) as {
+      tracks?: Array<SpotifyApiTrack | null>;
+    };
+    const tracks = data.tracks ?? [];
+    for (let i = 0; i < chunk.length; i++) {
+      const raw = tracks[i];
+      if (!raw) continue;
+      const mapped = mapTrackObject(raw);
+      result.set(chunk[i], mapped);
+      if (mapped.id) {
+        result.set(mapped.id, mapped);
+      }
+    }
+  }
+
+  const stillMissing = uniqueIds.filter((id) => !result.get(id)?.albumArtUrl).slice(0, 25);
+  if (stillMissing.length > 0) {
+    await Promise.all(
+      stillMissing.map(async (id) => {
+        try {
+          const oembedTrack = await resolveTrackViaOembed(id);
+          if (oembedTrack?.albumArtUrl) {
+            result.set(id, oembedTrack);
+          }
+        } catch {
+          // Ignore individual oEmbed failures
+        }
+      })
+    );
+  }
+
+  return result;
+}
+
+export async function hydrateMissingSubmissionArt(
+  db: D1Database,
+  env: Env,
+  submissions: SubmissionRow[]
+): Promise<SubmissionRow[]> {
+  const missing = submissions.filter(
+    (s) => !s.album_art_url?.trim() && Boolean(s.spotify_track_id?.trim())
+  );
+  if (missing.length === 0) {
+    return submissions;
+  }
+
+  let resolved: Map<string, SpotifyTrackSummary>;
+  try {
+    resolved = await getSpotifyTracksByIds(
+      env,
+      missing.map((s) => s.spotify_track_id)
+    );
+  } catch (err) {
+    console.warn('Lazy Spotify art hydration failed:', err);
+    return submissions;
+  }
+
+  if (resolved.size === 0) {
+    return submissions;
+  }
+
+  const updates: D1PreparedStatement[] = [];
+  const hydrated = submissions.map((s) => {
+    if (s.album_art_url?.trim()) {
+      return s;
+    }
+    const track = resolved.get(s.spotify_track_id);
+    if (!track?.albumArtUrl) {
+      return s;
+    }
+
+    const nextArt = track.albumArtUrl.trim().slice(0, 300);
+    const nextDuration = s.duration_ms > 0 ? s.duration_ms : track.durationMs;
+    const nextAlbum = s.album_name?.trim() ? s.album_name : track.album.trim().slice(0, 140);
+
+    updates.push(
+      db
+        .prepare(
+          `UPDATE submissions
+           SET album_art_url = ?, duration_ms = ?, album_name = ?
+           WHERE id = ? AND (album_art_url IS NULL OR TRIM(album_art_url) = '')`
+        )
+        .bind(nextArt, nextDuration, nextAlbum, s.id)
+    );
+
+    return {
+      ...s,
+      album_art_url: nextArt,
+      duration_ms: nextDuration,
+      album_name: nextAlbum,
+    };
+  });
+
+  if (updates.length > 0) {
+    try {
+      await db.batch(updates);
+    } catch (err) {
+      console.warn('Failed to persist hydrated submission art:', err);
+    }
+  }
+
+  return hydrated;
 }

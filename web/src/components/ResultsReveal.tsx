@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ExternalLink, MessageSquare, Play, Sparkles, Trophy } from 'lucide-react';
+import { ExternalLink, Play, Sparkles, Trophy } from 'lucide-react';
 import type { RankedSubmissionResult } from '../lib/types';
+import { AlbumArt } from './AlbumArt';
 import { AvatarChip } from './AvatarChip';
 import { SpotifyEmbed } from './SpotifyEmbed';
 
@@ -92,96 +93,94 @@ export function ResultsReveal({
                   : '';
 
           return (
-            <article key={item.submissionId} className="neu-card" style={{ padding: 22, gap: 14 }}>
-              <div className="row-between" style={{ alignItems: 'flex-start' }}>
-                <div className="row-gap" style={{ minWidth: 0, flex: 1 }}>
-                  <span className={`rank-badge tabular-nums ${rankClass}`}>#{item.rank}</span>
+            <article key={item.submissionId} className="neu-card result-card">
+              <div className="result-card-header">
+                <span className={`rank-badge tabular-nums result-card-rank ${rankClass}`}>
+                  #{item.rank}
+                </span>
 
-                  {item.albumArtUrl ? (
-                    <img src={item.albumArtUrl} alt="" className="track-art" />
-                  ) : (
-                    <div className="track-art" />
-                  )}
+                <AlbumArt
+                  url={item.albumArtUrl}
+                  trackName={item.trackName}
+                  className="result-card-art"
+                />
 
-                  <div className="track-meta">
-                    <div className="row-gap" style={{ gap: 8 }}>
-                      <p className="track-title" style={{ margin: 0 }}>{item.trackName}</p>
-                      {tieBadge && (
-                        <span className="tie-pill">
-                          <Sparkles size={11} />
-                          {tieBadge}
-                        </span>
-                      )}
-                    </div>
-                    <p className="track-artist">{item.artistNames}</p>
-                    <div className="row-gap" style={{ marginTop: 6, gap: 7 }}>
+                <div className="result-card-meta">
+                  <h3 className="result-track-title">{item.trackName}</h3>
+                  <p className="result-track-artist">
+                    {item.artistNames}
+                    {item.albumName ? ` · ${item.albumName}` : ''}
+                  </p>
+                  <div className="result-meta-footer">
+                    <span className="result-submitter-chip">
                       <AvatarChip
                         name={item.submitterDisplayName}
                         avatarHue={item.submitterAvatarHue}
                         avatarUrl={item.submitterAvatarUrl}
-                        size={22}
-                        fontSize="0.62rem"
+                        size={20}
+                        fontSize="0.58rem"
                         noBorder
                       />
-                      <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>
-                        Picked by {item.submitterDisplayName}
+                      <span>
+                        Picked by <strong>{item.submitterDisplayName}</strong>
                       </span>
-                    </div>
+                    </span>
+                    {tieBadge && (
+                      <span className="tie-pill">
+                        <Sparkles size={11} />
+                        {tieBadge}
+                      </span>
+                    )}
                   </div>
                 </div>
 
-                <div className="row-gap">
-                  <div style={{ textAlign: 'right' }}>
-                    <div
-                      className="tabular-nums"
-                      style={{ fontSize: '1.35rem', fontWeight: 800, lineHeight: 1 }}
-                    >
+                <div className="result-card-actions">
+                  <div className="result-score-block">
+                    <div className="result-score-total tabular-nums">
                       {item.totalPoints} pts
                     </div>
-                    <div style={{ fontSize: '0.76rem', color: 'var(--ink-muted)', marginTop: 3 }}>
+                    <div className="result-score-sub">
                       {item.voterCount} voter{item.voterCount === 1 ? '' : 's'}
-                      {item.downvotes > 0 ? ` · ${item.downvotes} downvote` : ''}
+                      {item.downvotes > 0
+                        ? ` · ${item.downvotes} downvote${item.downvotes === 1 ? '' : 's'}`
+                        : ''}
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    className={`icon-btn${isPlayerOpen ? ' active' : ''}`}
-                    aria-pressed={isPlayerOpen}
-                    onClick={() =>
-                      setOpenPlayers((prev) => ({
-                        ...prev,
-                        [item.submissionId]: !prev[item.submissionId],
-                      }))
-                    }
-                    title="Preview song"
-                    aria-label={`Play ${item.trackName}`}
-                  >
-                    <Play size={14} />
-                  </button>
-                  <a
-                    href={item.spotifyUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="icon-btn"
-                    title="Open in Spotify"
-                    aria-label={`Open ${item.trackName} in Spotify`}
-                  >
-                    <ExternalLink size={14} />
-                  </a>
+                  <div className="result-card-buttons">
+                    <button
+                      type="button"
+                      className={`icon-btn${isPlayerOpen ? ' active' : ''}`}
+                      aria-pressed={isPlayerOpen}
+                      onClick={() =>
+                        setOpenPlayers((prev) => ({
+                          ...prev,
+                          [item.submissionId]: !prev[item.submissionId],
+                        }))
+                      }
+                      title="Preview song"
+                      aria-label={`Play ${item.trackName}`}
+                    >
+                      <Play size={14} />
+                    </button>
+                    <a
+                      href={item.spotifyUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="icon-btn"
+                      title="Open in Spotify"
+                      aria-label={`Open ${item.trackName} in Spotify`}
+                    >
+                      <ExternalLink size={14} />
+                    </a>
+                  </div>
                 </div>
               </div>
 
               {item.note && (
-                <div
-                  className="neu-inset"
-                  style={{
-                    padding: '10px 14px',
-                    fontSize: '0.86rem',
-                    color: 'var(--ink-secondary)',
-                  }}
-                >
-                  <strong>{item.submitterDisplayName}:</strong> “{item.note}”
+                <div className="neu-inset result-note-box">
+                  <span className="result-note-label">{item.submitterDisplayName}</span>
+                  <p className="result-note-text">{item.note}</p>
                 </div>
               )}
 
@@ -190,49 +189,41 @@ export function ResultsReveal({
               )}
 
               {item.voters.length > 0 && (
-                <div className="stack-sm" style={{ paddingTop: 2 }}>
-                  {item.voters.map((v) => (
-                    <div
-                      key={v.voterUserId}
-                      className="row-between"
-                      style={{
-                        fontSize: '0.84rem',
-                        padding: '7px 12px',
-                        borderRadius: 12,
-                        background: 'rgba(255, 255, 255, 0.45)',
-                      }}
-                    >
-                      <div className="row-gap" style={{ gap: 8 }}>
-                        <AvatarChip
-                          name={v.voterDisplayName}
-                          avatarHue={v.voterAvatarHue}
-                          avatarUrl={v.voterAvatarUrl}
-                          size={22}
-                          fontSize="0.62rem"
-                          noBorder
-                        />
-                        <span style={{ fontWeight: 700 }}>{v.voterDisplayName}</span>
-                        {v.comment && (
-                          <span
-                            className="row-gap"
-                            style={{ gap: 5, color: 'var(--ink-secondary)' }}
-                          >
-                            <MessageSquare size={12} />
-                            “{v.comment}”
-                          </span>
-                        )}
-                      </div>
-                      <span
-                        className="tabular-nums"
-                        style={{
-                          fontWeight: 800,
-                          color: v.points < 0 ? 'var(--accent-danger)' : 'var(--ink-primary)',
-                        }}
+                <div className="result-voters-list">
+                  {item.voters.map((v) => {
+                    const commentText = v.comment.trim();
+                    const scoreClass =
+                      v.points > 0
+                        ? 'is-positive'
+                        : v.points < 0
+                          ? 'is-negative'
+                          : 'is-neutral';
+
+                    return (
+                      <div
+                        key={v.voterUserId}
+                        className={`result-voter-row${commentText ? ' has-comment' : ''}`}
                       >
-                        {v.points > 0 ? `+${v.points}` : v.points}
-                      </span>
-                    </div>
-                  ))}
+                        <div className="result-voter-header">
+                          <div className="result-voter-identity">
+                            <AvatarChip
+                              name={v.voterDisplayName}
+                              avatarHue={v.voterAvatarHue}
+                              avatarUrl={v.voterAvatarUrl}
+                              size={22}
+                              fontSize="0.62rem"
+                              noBorder
+                            />
+                            <span className="result-voter-name">{v.voterDisplayName}</span>
+                          </div>
+                          <span className={`result-vote-badge tabular-nums ${scoreClass}`}>
+                            {v.points > 0 ? `+${v.points}` : v.points}
+                          </span>
+                        </div>
+                        {commentText && <p className="result-voter-comment">{commentText}</p>}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </article>
