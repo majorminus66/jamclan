@@ -79,6 +79,7 @@ npm run build
    - `VITE_API_URL` = `https://jamclan-api.<your-subdomain>.workers.dev`
    - `VITE_GOOGLE_CLIENT_ID` = your Google Web Client ID (optional; also loaded from `/api/health`)
 4. Push to `main` — `.github/workflows/deploy.yml` builds and publishes your app to `https://majorminus66.github.io/jamclan/`.
+
 ## Go-Live Checklist (in order)
 
 1. **Spotify** — add Redirect URIs `https://majorminus66.github.io/jamclan/` and `http://127.0.0.1:5173/jamclan/`; keep the Client Secret handy.
