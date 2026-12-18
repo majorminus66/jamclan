@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
 import { buildInviteLink } from '../lib/config';
-import { phaseLabel } from '../lib/format';
+import { phaseLabel, plural } from '../lib/format';
 import type { ClanDetailPayload, ClanListItem } from '../lib/types';
 
 type ClanTab = 'overview' | 'leagues';
@@ -103,7 +103,7 @@ export function ClanDetailPage() {
       icon: Trophy,
       color: '#d99a1e',
       leader: highlights.mostPoints,
-      suffix: 'pts total',
+      suffix: highlights.mostPoints?.value === 1 ? 'pt total' : 'pts total',
       empty: 'Finish a round to crown the points leader.',
     },
     {
@@ -127,9 +127,9 @@ export function ClanDetailPage() {
       icon: Flame,
       color: '#d9486b',
       leader: highlights.mostDownvotesReceived,
-      suffix: 'downvote pts received',
+      suffix: highlights.mostDownvotesReceived?.value === 1 ? 'downvote received' : 'downvotes received',
       secondary: highlights.mostDownvotesGiven
-        ? `Harshest critic: ${highlights.mostDownvotesGiven.displayName} (-${highlights.mostDownvotesGiven.value})`
+        ? `Harshest critic: ${highlights.mostDownvotesGiven.displayName} (${plural(highlights.mostDownvotesGiven.value, 'downvote')} given)`
         : null,
       empty: 'No downvotes dropped yet.',
     },
@@ -318,7 +318,7 @@ export function ClanDetailPage() {
                           <div>
                             <div style={{ fontWeight: 700 }}>{entry.displayName}</div>
                             <div style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
-                              {entry.roundsPlayed} rounds · {entry.totalVoters} voters
+                              {plural(entry.roundsPlayed, 'round')} · {plural(entry.totalVoters, 'upvoter')}
                             </div>
                           </div>
                         </div>
@@ -336,7 +336,7 @@ export function ClanDetailPage() {
                       <td>
                         {entry.bestTrack ? (
                           <span style={{ fontSize: '0.84rem' }}>
-                            <strong>{entry.bestTrack.trackName}</strong> ({entry.bestTrack.points} pts)
+                            <strong>{entry.bestTrack.trackName}</strong> ({plural(entry.bestTrack.points, 'pt')})
                           </span>
                         ) : (
                           <span style={{ color: 'var(--ink-muted)', fontSize: '0.84rem' }}>—</span>
@@ -378,7 +378,7 @@ export function ClanDetailPage() {
                     <div className="row-gap">
                       <h3 style={{ margin: 0, fontSize: '1.12rem', fontWeight: 800 }}>{l.name}</h3>
                       {l.isCompleted && (
-                        <span className="phase-pill phase-RESULTS">Season Complete</span>
+                        <span className="phase-pill phase-COMPLETE">Season Complete</span>
                       )}
                     </div>
                     <span className="phase-pill">

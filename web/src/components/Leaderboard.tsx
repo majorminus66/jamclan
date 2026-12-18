@@ -1,4 +1,5 @@
 import { Flame, HeartHandshake, Sparkles } from 'lucide-react';
+import { oneDecimal, plural } from '../lib/format';
 import type { LeaderboardEntry, LeagueAwards, UserRelationshipSummary } from '../lib/types';
 import { AvatarChip } from './AvatarChip';
 import { RelationshipsPanel } from './RelationshipsPanel';
@@ -29,8 +30,8 @@ export function Leaderboard({ standings, awards, relationships }: LeaderboardPro
                 {awards.crowdPleaser.trackName}
               </div>
               <div style={{ fontSize: '0.86rem', color: 'var(--ink-secondary)' }}>
-                Picked by {awards.crowdPleaser.submitterName} · {awards.crowdPleaser.voterCount}{' '}
-                voters ({awards.crowdPleaser.totalPoints} pts)
+                Picked by {awards.crowdPleaser.submitterName} ·{' '}
+                {plural(awards.crowdPleaser.voterCount, 'upvoter')} ({plural(awards.crowdPleaser.totalPoints, 'pt')})
               </div>
             </div>
           )}
@@ -45,7 +46,7 @@ export function Leaderboard({ standings, awards, relationships }: LeaderboardPro
                 {awards.biggestFan.fromName} → {awards.biggestFan.toName}
               </div>
               <div style={{ fontSize: '0.86rem', color: 'var(--ink-secondary)' }}>
-                Awarded {awards.biggestFan.totalPointsGiven} total points across completed rounds
+                Awarded {plural(awards.biggestFan.totalPointsGiven, 'total point')} across completed rounds
               </div>
             </div>
           )}
@@ -60,8 +61,8 @@ export function Leaderboard({ standings, awards, relationships }: LeaderboardPro
                 {awards.polarizingPick.trackName}
               </div>
               <div style={{ fontSize: '0.86rem', color: 'var(--ink-secondary)' }}>
-                {awards.polarizingPick.submitterName} · +{awards.polarizingPick.positivePoints} / -
-                {awards.polarizingPick.downvotes} downvote(s)
+                {awards.polarizingPick.submitterName} · +{plural(awards.polarizingPick.positivePoints, 'pt')} ·{' '}
+                {plural(awards.polarizingPick.downvotes, 'downvote')}
               </div>
             </div>
           )}
@@ -84,7 +85,7 @@ export function Leaderboard({ standings, awards, relationships }: LeaderboardPro
               <th>Rank</th>
               <th>Player</th>
               <th>Points</th>
-              <th>Voters</th>
+              <th title="Unique players who gave this player positive points">Upvoters</th>
               <th>Wins</th>
               <th>Avg / Rd</th>
               <th>Top Track</th>
@@ -97,12 +98,12 @@ export function Leaderboard({ standings, awards, relationships }: LeaderboardPro
                   <div className="row-gap" style={{ gap: 6 }}>
                     <span>#{entry.rank}</span>
                     {entry.tieBreakerReason === 'more_voters' && (
-                      <span className="tie-pill" title="Won tiebreaker by unique voters">
+                      <span className="tie-pill" title="Won tiebreaker by unique upvoters">
                         TB
                       </span>
                     )}
                     {entry.isTied && (
-                      <span className="tie-pill" title="Tied on points and total voters">
+                      <span className="tie-pill" title="Tied on points and total upvoters">
                         Tied
                       </span>
                     )}
@@ -133,11 +134,11 @@ export function Leaderboard({ standings, awards, relationships }: LeaderboardPro
                   {entry.totalVoters}
                 </td>
                 <td className="tabular-nums">{entry.roundWins}</td>
-                <td className="tabular-nums">{entry.averagePointsPerRound}</td>
+                <td className="tabular-nums">{oneDecimal(entry.averagePointsPerRound)}</td>
                 <td>
                   {entry.bestTrack ? (
                     <span style={{ fontSize: '0.86rem' }}>
-                      <strong>{entry.bestTrack.trackName}</strong> ({entry.bestTrack.points} pts)
+                      <strong>{entry.bestTrack.trackName}</strong> ({plural(entry.bestTrack.points, 'pt')})
                     </span>
                   ) : (
                     <span style={{ color: 'var(--ink-muted)', fontSize: '0.84rem' }}>—</span>

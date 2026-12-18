@@ -5,6 +5,7 @@ import { api } from '../lib/api';
 import { formatDuration } from '../lib/format';
 import type { BallotTrack, LeagueRules, RoundStatus, VoteEntry } from '../lib/types';
 import { AlbumArt } from './AlbumArt';
+import { Modal } from './Modal';
 import { SpotifyEmbed } from './SpotifyEmbed';
 
 interface VotingBallotProps {
@@ -203,12 +204,12 @@ export function VotingBallot({
             <div className="tabular-nums" style={{ fontSize: '1.25rem', fontWeight: 800 }}>
               {remainingPoints}{' '}
               <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--ink-secondary)' }}>
-                / {effectivePointBudget} pts
+                / {effectivePointBudget} {effectivePointBudget === 1 ? 'pt' : 'pts'}
               </span>
             </div>
           </div>
 
-          {rules.downvotesPerRound > 0 && (
+          {rules.downvotesPerRound > 0 && effectiveDownvoteBudget > 0 && (
             <div>
               <div style={{ fontSize: '0.74rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--ink-muted)' }}>
                 Downvotes Left ({rules.requireAllDownvotes ? 'required' : 'optional'})
@@ -216,9 +217,21 @@ export function VotingBallot({
               <div className="tabular-nums" style={{ fontSize: '1.05rem', fontWeight: 700 }}>
                 {remainingDownvotes}{' '}
                 <span style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--ink-secondary)' }}>
-                  / {effectiveDownvoteBudget} pts (max -{maxDownPerSong}/song
+                  / {effectiveDownvoteBudget} {effectiveDownvoteBudget === 1 ? 'pt' : 'pts'} (max -{Math.min(maxDownPerSong, effectiveDownvoteBudget)}/song
                   {effectiveDownvoteBudget < rules.downvotesPerRound ? ', capped for round size' : ''})
                 </span>
+              </div>
+            </div>
+          )}
+
+          {rules.downvotesPerRound > 0 && effectiveDownvoteBudget === 0 && (
+            <div aria-disabled="true" style={{ opacity: 0.7 }}>
+              <div style={{ fontSize: '0.74rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--ink-muted)' }}>
+                Downvotes
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.9rem', fontWeight: 600, color: 'var(--ink-secondary)' }}>
+                <Lock size={13} />
+                Downvotes disabled for this round size
               </div>
             </div>
           )}
@@ -252,45 +265,29 @@ export function VotingBallot({
 
       {error && <div className="error-banner">{error}</div>}
 
-      {confirmOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="confirm-ballot-title"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 1000,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 16,
-            background: 'rgba(0,0,0,0.45)',
-          }}
-        >
-          <div className="neu-card stack-md" style={{ maxWidth: 420, width: '100%' }}>
-            <h3 id="confirm-ballot-title" style={{ margin: 0 }}>
-              Submit final ballot?
-            </h3>
-            <p style={{ margin: 0, color: 'var(--ink-secondary)' }}>
-              Once submitted, your votes are final and cannot be changed.
-            </p>
-            <div className="row-gap" style={{ justifyContent: 'flex-end' }}>
-              <button type="button" className="btn btn-neu" onClick={() => setConfirmOpen(false)}>
-                Go back
-              </button>
-              <button
-                type="button"
-                id="confirm-submit-ballot-btn"
-                className="btn btn-primary"
-                onClick={handleSubmitBallot}
-              >
-                Yes, submit
-              </button>
-            </div>
+      <Modal open={confirmOpen} labelledBy="confirm-ballot-title">
+        <div className="stack-md">
+          <h2 id="confirm-ballot-title" className="modal-title">
+            Submit final ballot?
+          </h2>
+          <p style={{ margin: 0, color: 'var(--ink-secondary)' }}>
+            Once submitted, your votes are final and cannot be changed.
+          </p>
+          <div className="row-gap" style={{ justifyContent: 'flex-end' }}>
+            <button type="button" className="btn btn-neu" onClick={() => setConfirmOpen(false)}>
+              Go back
+            </button>
+            <button
+              type="button"
+              id="confirm-submit-ballot-btn"
+              className="btn btn-primary"
+              onClick={handleSubmitBallot}
+            >
+              Yes, submit
+            </button>
           </div>
         </div>
-      )}
+      </Modal>
 
       <div className="stack-md">
         {ballotTracks.map((track, idx) => {

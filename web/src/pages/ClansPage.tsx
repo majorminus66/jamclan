@@ -110,7 +110,7 @@ export function ClansPage() {
               No clans yet
             </h2>
             <p style={{ margin: '4px 0 14px', maxWidth: 460, color: 'var(--ink-secondary)' }}>
-              Create a clan for your regulars, or open any existing league and click “Save as Clan”.
+              Create a clan for your regulars, or join one with a clan invite code. League hosts can also turn an existing league into a clan from the league page.
             </p>
             <div className="row-gap">
               <button
@@ -127,7 +127,7 @@ export function ClansPage() {
                 onClick={() => setJoinClanOpen(true)}
               >
                 <Ticket size={16} />
-                Join Invite Code
+                Join Clan
               </button>
             </div>
           </div>
