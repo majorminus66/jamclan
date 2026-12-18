@@ -45,6 +45,9 @@ export function VotingBallot({
   const [error, setError] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
 
+  // Re-seed the ballot only when the saved votes actually change, so a background
+  // refresh of the round doesn't wipe a ballot that is being filled in.
+  const initialVotesKey = JSON.stringify(initialVotes);
   useEffect(() => {
     const nextPts: Record<string, number> = {};
     const nextComments: Record<string, string> = {};
@@ -54,7 +57,8 @@ export function VotingBallot({
     }
     setPointsMap(nextPts);
     setCommentsMap(nextComments);
-  }, [initialVotes]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialVotesKey]);
 
   const maxDownPerSong = Math.max(1, rules.maxDownvotesPerSong);
 
@@ -337,15 +341,10 @@ export function VotingBallot({
                 </div>
               </div>
 
-              {track.note && (
-                <div className="neu-inset result-note-box">
-                  <span className="result-note-label">Submitter note</span>
-                  <p className="result-note-text">{track.note}</p>
-                </div>
-              )}
-              {!track.note && track.noteHiddenUntilResults && (
+              {/* Comments are never shown before final results. */}
+              {track.noteHiddenUntilResults && (
                 <div style={{ fontSize: '0.8rem', color: 'var(--ink-muted)', fontStyle: 'italic' }}>
-                  Your comment is hidden until voting ends.
+                  Your comment is hidden until final results are revealed.
                 </div>
               )}
 
@@ -367,7 +366,8 @@ export function VotingBallot({
                     style={{ flex: 1, minWidth: 'min(190px, 100%)', padding: '10px 13px' }}
                     type="text"
                     maxLength={280}
-                    placeholder="Add anonymous banter or feedback (optional)"
+                    placeholder="Leave a comment"
+                    aria-label={`Leave a comment on ${track.trackName}`}
                     value={commentsMap[track.id] ?? ''}
                     onChange={(e) =>
                       setCommentsMap((prev) => ({ ...prev, [track.id]: e.target.value }))

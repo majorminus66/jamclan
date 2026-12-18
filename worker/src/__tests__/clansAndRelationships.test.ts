@@ -209,9 +209,8 @@ describe('Live voting results, relationships persistence & clans', () => {
     expect(live[0].voters).toBeUndefined();
     const trackLeoLive = live.find((r) => r.trackName === 'Track Leo')!;
     expect(trackLeoLive.totalPoints).toBe(10); // 6 from Maya + 4 from Noah
-    expect(trackLeoLive.anonymousComments).toEqual([
-      { points: 6, comment: 'Fire!', isMyVote: true },
-    ]);
+    // Voting comments stay hidden until final results
+    expect(trackLeoLive.anonymousComments).toEqual([]);
 
     // Sam hasn't voted yet -> liveResults MUST still be null for Sam!
     const preVoteSam = await api(`/api/rounds/${r1Id}`, {}, u3.token);

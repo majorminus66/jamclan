@@ -142,14 +142,21 @@ leagues.get('/', async (c) => {
         )
           .bind(activeRoundRow.id)
           .all<{ user_id: string }>();
-        const subUsers = new Set((subUsersRes.results ?? []).map((s) => s.user_id));
+        const memberIds = new Set(members.map((m) => m.user_id));
+        const subUsers = new Set(
+          (subUsersRes.results ?? []).map((s) => s.user_id).filter((id) => memberIds.has(id))
+        );
 
         const voteUsersRes = await c.env.DB.prepare(
           'SELECT voter_user_id FROM vote_receipts WHERE round_id = ?'
         )
           .bind(activeRoundRow.id)
           .all<{ voter_user_id: string }>();
-        const voteUsers = new Set((voteUsersRes.results ?? []).map((v) => v.voter_user_id));
+        const voteUsers = new Set(
+          (voteUsersRes.results ?? [])
+            .map((v) => v.voter_user_id)
+            .filter((id) => memberIds.has(id))
+        );
 
         activeRound = {
           id: activeRoundRow.id,
@@ -482,6 +489,7 @@ leagues.get('/:id', async (c) => {
   }
   const rounds = roundsAsc.reverse();
 
+  const memberIds = new Set(members.map((m) => m.user_id));
   const roundSummaries = await Promise.all(
     rounds.map(async (r) => {
       const subRes = await c.env.DB.prepare(
@@ -489,14 +497,18 @@ leagues.get('/:id', async (c) => {
       )
         .bind(r.id)
         .all<{ user_id: string }>();
-      const subUsers = new Set((subRes.results ?? []).map((s) => s.user_id));
+      const subUsers = new Set(
+        (subRes.results ?? []).map((s) => s.user_id).filter((id) => memberIds.has(id))
+      );
 
       const voteRes = await c.env.DB.prepare(
         'SELECT voter_user_id FROM vote_receipts WHERE round_id = ?'
       )
         .bind(r.id)
         .all<{ voter_user_id: string }>();
-      const voteUsers = new Set((voteRes.results ?? []).map((v) => v.voter_user_id));
+      const voteUsers = new Set(
+        (voteRes.results ?? []).map((v) => v.voter_user_id).filter((id) => memberIds.has(id))
+      );
 
       return {
         id: r.id,

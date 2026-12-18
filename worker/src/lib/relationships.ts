@@ -273,37 +273,35 @@ export function summarizeUserRelationships(
     b.upvotes - a.upvotes ||
     a.displayName.localeCompare(b.displayName);
 
+  // Greatest Critic: the player whose NET points awarded (upvotes and downvotes summed
+  // together) is the lowest. Downvotes only matter through the net total.
   const sortCritic = (a: AffinityPersonSummary, b: AffinityPersonSummary) =>
     a.points - b.points ||
-    b.downvotes - a.downvotes ||
     a.avgPointsPerRound - b.avgPointsPerRound ||
     a.displayName.localeCompare(b.displayName);
 
+  const pickCritic = (
+    candidates: AffinityPersonSummary[],
+    fan: AffinityPersonSummary | null
+  ): AffinityPersonSummary | null => {
+    const sorted = [...candidates].sort(sortCritic);
+    // Never label the same player as both Biggest Fan and Greatest Critic: the
+    // lowest net scorer that isn't the fan wins.
+    const critic = sorted.find((c) => !fan || c.userId !== fan.userId) ?? null;
+    if (critic && fan && critic.points >= fan.points) {
+      // Everyone awarded the same net total — no meaningful critic yet.
+      return null;
+    }
+    return critic;
+  };
+
   const incomingFans = [...incomingCandidates].filter((c) => c.points > 0).sort(sortFan);
   const biggestFan = incomingFans[0] ?? null;
-
-  const criticPool = [...incomingCandidates]
-    .filter((c) => !biggestFan || incomingCandidates.length === 1 || c.userId !== biggestFan.userId)
-    .sort(sortCritic);
-  const greatestCritic =
-    criticPool[0] && (criticPool[0].points < (biggestFan?.points ?? 1) || criticPool[0].downvotes > 0)
-      ? criticPool[0]
-      : null;
+  const greatestCritic = pickCritic(incomingCandidates, biggestFan);
 
   const outgoingFans = [...outgoingCandidates].filter((c) => c.points > 0).sort(sortFan);
   const biggestFanOf = outgoingFans[0] ?? null;
-
-  const outgoingCriticPool = [...outgoingCandidates]
-    .filter(
-      (c) => !biggestFanOf || outgoingCandidates.length === 1 || c.userId !== biggestFanOf.userId
-    )
-    .sort(sortCritic);
-  const greatestCriticOf =
-    outgoingCriticPool[0] &&
-    (outgoingCriticPool[0].points < (biggestFanOf?.points ?? 1) ||
-      outgoingCriticPool[0].downvotes > 0)
-      ? outgoingCriticPool[0]
-      : null;
+  const greatestCriticOf = pickCritic(outgoingCandidates, biggestFanOf);
 
   const allies = [...alignmentCandidates]
     .filter((a) => a.correlation > 0)

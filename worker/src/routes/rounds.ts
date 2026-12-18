@@ -157,7 +157,7 @@ rounds.get('/rounds/:roundId', async (c) => {
     submissions = await hydrateMissingSubmissionArt(c.env.DB, c.env, submissions);
   } else {
     const ownSubmissions = submissions.filter((s) => s.user_id === user.id);
-    if (ownSubmissions.some((s) => !s.album_art_url?.trim())) {
+    if (ownSubmissions.length > 0) {
       const hydratedOwn = await hydrateMissingSubmissionArt(c.env.DB, c.env, ownSubmissions);
       const byId = new Map(hydratedOwn.map((s) => [s.id, s]));
       submissions = submissions.map((s) => byId.get(s.id) ?? s);
@@ -222,13 +222,14 @@ rounds.get('/rounds/:roundId', async (c) => {
 
   // Strict server-side anonymity:
   // - DRAFT / SUBMITTING: never return other players' tracks
-  // - VOTING: return shuffled ballotTracks WITHOUT user_id or submitter details;
+  // - VOTING: return shuffled ballotTracks WITHOUT user_id, submitter details, or comments;
   //           if the viewer has already voted, also return anonymized liveResults so far
+  //           (scores only — no submitter notes or voting comments)
   // - RESULTS: return full ranked breakdown with submitters, votes, and comments
   const ballotTracks =
     round.status === 'VOTING'
       ? submissions.map((s) => {
-          const hideNote = Boolean(s.hide_note_until_results);
+          // Comments (submitter notes) are never revealed before final results.
           const isOwnSubmission = s.user_id === user.id;
           return {
             id: s.id,
@@ -239,9 +240,8 @@ rounds.get('/rounds/:roundId', async (c) => {
             albumArtUrl: s.album_art_url,
             durationMs: s.duration_ms,
             spotifyUrl: s.spotify_url,
-            note: hideNote ? '' : s.note,
-            noteHiddenUntilResults:
-              isOwnSubmission && hideNote && s.note.trim().length > 0,
+            note: '',
+            noteHiddenUntilResults: isOwnSubmission && s.note.trim().length > 0,
             isOwnSubmission,
           };
         })

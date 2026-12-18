@@ -210,8 +210,9 @@ describe('JamClan API end-to-end flow', () => {
 
     const mayaOnBallot = ballot.find((t) => t.trackName === 'Never Gonna Give You Up')!;
     const leoOnMayaBallot = ballot.find((t) => t.trackName === 'Starboy')!;
-    expect(mayaOnBallot.note).toBe('Trust the process');
-    expect(mayaOnBallot.noteHiddenUntilResults).toBe(false);
+    // All comments stay hidden during voting; only the author sees a "hidden" marker.
+    expect(mayaOnBallot.note).toBe('');
+    expect(mayaOnBallot.noteHiddenUntilResults).toBe(true);
     expect(leoOnMayaBallot.note).toBe('');
     expect(leoOnMayaBallot.noteHiddenUntilResults).toBe(false);
 
@@ -251,16 +252,17 @@ describe('JamClan API end-to-end flow', () => {
     );
     expect(vote1.status).toBe(200);
 
-    // After Maya votes, liveResults still hides Leo's deferred comment until voting ends
+    // After Maya votes, liveResults still hides every comment until final results
     const liveView1 = await api(`/api/rounds/${round.id}`, {}, token1);
     const live1 = liveView1.json.liveResults as Array<{
       trackName: string;
       note: string;
       noteHiddenUntilResults: boolean;
     }>;
-    expect(live1.find((r) => r.trackName === 'Never Gonna Give You Up')?.note).toBe(
-      'Trust the process'
-    );
+    expect(live1.find((r) => r.trackName === 'Never Gonna Give You Up')?.note).toBe('');
+    expect(
+      live1.find((r) => r.trackName === 'Never Gonna Give You Up')?.noteHiddenUntilResults
+    ).toBe(true);
     expect(live1.find((r) => r.trackName === 'Starboy')?.note).toBe('');
 
     const voteView2 = await api(`/api/rounds/${round.id}`, {}, token2);

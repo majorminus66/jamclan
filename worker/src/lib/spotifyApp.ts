@@ -155,6 +155,22 @@ export async function searchSpotifyTracks(
   return { configured: true, tracks };
 }
 
+export const PLACEHOLDER_ARTIST = 'Spotify Track';
+
+/** True when a track summary is missing artist, album, or duration metadata. */
+export function isTrackMetadataIncomplete(
+  track: Pick<SpotifyTrackSummary, 'artists' | 'album' | 'durationMs'>
+): boolean {
+  const artists = track.artists?.trim() ?? '';
+  return (
+    !artists ||
+    artists === PLACEHOLDER_ARTIST ||
+    artists === 'Unknown Artist' ||
+    !track.album?.trim() ||
+    !(track.durationMs > 0)
+  );
+}
+
 export async function resolveTrackViaOembed(trackId: string): Promise<SpotifyTrackSummary | null> {
   const spotifyUrl = `https://open.spotify.com/track/${trackId}`;
   const oembedUrl = `https://open.spotify.com/oembed?url=${encodeURIComponent(spotifyUrl)}`;
@@ -171,7 +187,7 @@ export async function resolveTrackViaOembed(trackId: string): Promise<SpotifyTra
   return {
     id: trackId,
     name: rawTitle,
-    artists: 'Spotify Track',
+    artists: PLACEHOLDER_ARTIST,
     album: '',
     albumArtUrl: data.thumbnail_url ?? '',
     durationMs: 0,
@@ -179,24 +195,157 @@ export async function resolveTrackViaOembed(trackId: string): Promise<SpotifyTra
   };
 }
 
+function decodeHtmlEntities(value: string): string {
+  return value
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(parseInt(dec, 10)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+function readMetaTag(html: string, key: string): string {
+  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const patterns = [
+    new RegExp(`<meta[^>]+(?:property|name)=["']${escaped}["'][^>]*content=["']([^"']*)["']`, 'i'),
+    new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]*(?:property|name)=["']${escaped}["']`, 'i'),
+  ];
+  for (const pattern of patterns) {
+    const match = pattern.exec(html);
+    if (match) return decodeHtmlEntities(match[1]).trim();
+  }
+  return '';
+}
+
+/**
+ * Credential-free metadata lookup from the public Spotify track page.
+ * Track pages expose Open Graph / music tags such as:
+ *   og:title        -> track name
+ *   og:description  -> "Artist · Album · Song · Year"
+ *   music:duration  -> duration in seconds
+ *   music:musician_description -> artist name(s)
+ */
+export async function resolveTrackViaPublicPage(
+  trackId: string
+): Promise<SpotifyTrackSummary | null> {
+  const spotifyUrl = `https://open.spotify.com/track/${trackId}`;
+  const res = await fetch(spotifyUrl, {
+    headers: {
+      Accept: 'text/html',
+      'Accept-Language': 'en-US,en;q=0.9',
+      // Spotify serves the full meta tags to link-preview crawlers.
+      'User-Agent': 'Mozilla/5.0 (compatible; JamClanBot/1.0; +link-preview)',
+    },
+  });
+  if (!res.ok) return null;
+  const html = await res.text();
+
+  const name = readMetaTag(html, 'og:title');
+  if (!name) return null;
+
+  const description = readMetaTag(html, 'og:description');
+  const parts = description
+    .split('·')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  // Expected: [artist, album, 'Song', year]. Drop the type label and trailing year.
+  const typeIdx = parts.findIndex((p) => /^(song|single|ep|album)$/i.test(p));
+  const meaningful = typeIdx >= 0 ? parts.slice(0, typeIdx) : parts.filter((p) => !/^\d{4}$/.test(p));
+
+  const musicianMeta = readMetaTag(html, 'music:musician_description');
+  const artists = musicianMeta || meaningful[0] || '';
+  const album = meaningful.length >= 2 ? meaningful[meaningful.length - 1] : '';
+
+  const durationSec = Number(readMetaTag(html, 'music:duration'));
+  const durationMs = Number.isFinite(durationSec) && durationSec > 0 ? Math.round(durationSec * 1000) : 0;
+
+  return {
+    id: trackId,
+    name,
+    artists: artists || PLACEHOLDER_ARTIST,
+    album,
+    albumArtUrl: readMetaTag(html, 'og:image'),
+    durationMs,
+    spotifyUrl,
+  };
+}
+
+/** Fill any blank fields of `base` using `extra`, never overwriting real data. */
+function mergeTrackMetadata(
+  base: SpotifyTrackSummary | null,
+  extra: SpotifyTrackSummary | null
+): SpotifyTrackSummary | null {
+  if (!base) return extra;
+  if (!extra) return base;
+  const baseArtists = base.artists?.trim();
+  return {
+    ...base,
+    name: base.name?.trim() || extra.name,
+    artists:
+      baseArtists && baseArtists !== PLACEHOLDER_ARTIST && baseArtists !== 'Unknown Artist'
+        ? base.artists
+        : extra.artists || base.artists,
+    album: base.album?.trim() || extra.album,
+    albumArtUrl: base.albumArtUrl?.trim() || extra.albumArtUrl,
+    durationMs: base.durationMs > 0 ? base.durationMs : extra.durationMs,
+  };
+}
+
+async function fetchTrackWithAppToken(
+  env: Env,
+  trackId: string
+): Promise<SpotifyTrackSummary | null> {
+  let token = await getAppAccessToken(env);
+  if (!token) return null;
+
+  const url = `https://api.spotify.com/v1/tracks/${encodeURIComponent(trackId)}?market=US`;
+  let res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  if (res.status === 401) {
+    token = await getAppAccessToken(env, true);
+    if (!token) return null;
+    res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  }
+  if (!res.ok) return null;
+  const track = (await res.json()) as SpotifyApiTrack;
+  return mapTrackObject(track);
+}
+
+/**
+ * Resolve full track metadata (name, artists, album, art, duration) for a pasted
+ * Spotify URL/URI. Tries the Web API first, then fills any gaps from the public
+ * track page and oEmbed so we don't fall back to the "Spotify Track" placeholder.
+ */
 export async function getSpotifyTrackById(
   env: Env,
   trackId: string
 ): Promise<SpotifyTrackSummary | null> {
-  const token = await getAppAccessToken(env);
-  if (token) {
-    const res = await fetch(`https://api.spotify.com/v1/tracks/${encodeURIComponent(trackId)}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (res.status === 401) {
-      cachedToken = null;
-    }
-    if (res.ok) {
-      const track = (await res.json()) as SpotifyApiTrack;
-      return mapTrackObject(track);
-    }
+  let track: SpotifyTrackSummary | null = null;
+  try {
+    track = await fetchTrackWithAppToken(env, trackId);
+  } catch (err) {
+    console.warn('Spotify Web API track lookup failed:', err);
   }
-  return resolveTrackViaOembed(trackId);
+  if (track && !isTrackMetadataIncomplete(track) && track.albumArtUrl) {
+    return track;
+  }
+
+  try {
+    track = mergeTrackMetadata(track, await resolveTrackViaPublicPage(trackId));
+  } catch (err) {
+    console.warn('Spotify public page lookup failed:', err);
+  }
+  if (track && !isTrackMetadataIncomplete(track) && track.albumArtUrl) {
+    return track;
+  }
+
+  try {
+    track = mergeTrackMetadata(track, await resolveTrackViaOembed(trackId));
+  } catch (err) {
+    console.warn('Spotify oEmbed lookup failed:', err);
+  }
+  return track;
 }
 
 export async function getSpotifyTracksByIds(
@@ -280,14 +429,24 @@ export async function getSpotifyTracksByIds(
   return result;
 }
 
+function submissionNeedsHydration(s: SubmissionRow): boolean {
+  if (!s.spotify_track_id?.trim()) return false;
+  return (
+    !s.album_art_url?.trim() ||
+    isTrackMetadataIncomplete({
+      artists: s.artist_names,
+      album: s.album_name,
+      durationMs: s.duration_ms,
+    })
+  );
+}
+
 export async function hydrateMissingSubmissionArt(
   db: D1Database,
   env: Env,
   submissions: SubmissionRow[]
 ): Promise<SubmissionRow[]> {
-  const missing = submissions.filter(
-    (s) => !s.album_art_url?.trim() && Boolean(s.spotify_track_id?.trim())
-  );
+  const missing = submissions.filter(submissionNeedsHydration);
   if (missing.length === 0) {
     return submissions;
   }
@@ -300,7 +459,33 @@ export async function hydrateMissingSubmissionArt(
     );
   } catch (err) {
     console.warn('Lazy Spotify art hydration failed:', err);
-    return submissions;
+    resolved = new Map();
+  }
+
+  // Per-track fallback (Web API single lookup → public page → oEmbed) for tracks the
+  // batch lookup couldn't fully describe, e.g. pasted links saved as "Spotify Track".
+  const stillIncomplete = Array.from(
+    new Set(
+      missing
+        .filter((s) => {
+          const t = resolved.get(s.spotify_track_id);
+          return !t || !t.albumArtUrl || isTrackMetadataIncomplete(t);
+        })
+        .map((s) => s.spotify_track_id)
+    )
+  ).slice(0, 10);
+  if (stillIncomplete.length > 0) {
+    await Promise.all(
+      stillIncomplete.map(async (id) => {
+        try {
+          const single = await getSpotifyTrackById(env, id);
+          const merged = mergeTrackMetadata(resolved.get(id) ?? null, single);
+          if (merged) resolved.set(id, merged);
+        } catch {
+          // Ignore individual lookup failures
+        }
+      })
+    );
   }
 
   if (resolved.size === 0) {
@@ -309,26 +494,46 @@ export async function hydrateMissingSubmissionArt(
 
   const updates: D1PreparedStatement[] = [];
   const hydrated = submissions.map((s) => {
-    if (s.album_art_url?.trim()) {
+    if (!submissionNeedsHydration(s)) {
       return s;
     }
     const track = resolved.get(s.spotify_track_id);
-    if (!track?.albumArtUrl) {
+    if (!track) {
       return s;
     }
 
-    const nextArt = track.albumArtUrl.trim().slice(0, 300);
-    const nextDuration = s.duration_ms > 0 ? s.duration_ms : track.durationMs;
-    const nextAlbum = s.album_name?.trim() ? s.album_name : track.album.trim().slice(0, 140);
+    const currentArtists = s.artist_names?.trim() ?? '';
+    const artistIsPlaceholder =
+      !currentArtists || currentArtists === PLACEHOLDER_ARTIST || currentArtists === 'Unknown Artist';
+    const trackArtists = track.artists?.trim() ?? '';
+    const trackArtistUseful =
+      Boolean(trackArtists) && trackArtists !== PLACEHOLDER_ARTIST && trackArtists !== 'Unknown Artist';
+
+    const nextArt = s.album_art_url?.trim()
+      ? s.album_art_url
+      : (track.albumArtUrl ?? '').trim().slice(0, 300);
+    const nextDuration = s.duration_ms > 0 ? s.duration_ms : track.durationMs || 0;
+    const nextAlbum = s.album_name?.trim() ? s.album_name : (track.album ?? '').trim().slice(0, 140);
+    const nextArtists =
+      artistIsPlaceholder && trackArtistUseful ? trackArtists.slice(0, 160) : s.artist_names;
+
+    if (
+      nextArt === s.album_art_url &&
+      nextDuration === s.duration_ms &&
+      nextAlbum === s.album_name &&
+      nextArtists === s.artist_names
+    ) {
+      return s;
+    }
 
     updates.push(
       db
         .prepare(
           `UPDATE submissions
-           SET album_art_url = ?, duration_ms = ?, album_name = ?
-           WHERE id = ? AND (album_art_url IS NULL OR TRIM(album_art_url) = '')`
+           SET album_art_url = ?, duration_ms = ?, album_name = ?, artist_names = ?
+           WHERE id = ?`
         )
-        .bind(nextArt, nextDuration, nextAlbum, s.id)
+        .bind(nextArt, nextDuration, nextAlbum, nextArtists, s.id)
     );
 
     return {
@@ -336,6 +541,7 @@ export async function hydrateMissingSubmissionArt(
       album_art_url: nextArt,
       duration_ms: nextDuration,
       album_name: nextAlbum,
+      artist_names: nextArtists,
     };
   });
 
@@ -343,7 +549,7 @@ export async function hydrateMissingSubmissionArt(
     try {
       await db.batch(updates);
     } catch (err) {
-      console.warn('Failed to persist hydrated submission art:', err);
+      console.warn('Failed to persist hydrated submission metadata:', err);
     }
   }
 

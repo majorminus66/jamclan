@@ -53,6 +53,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 
   const res = await fetch(`${API_BASE_URL}${path}`, {
+    // Live game state: always hit the network (never the HTTP cache), so a reload (F5)
+    // or revisit shows current submission/vote counts.
+    cache: 'no-store',
     ...init,
     headers,
   });

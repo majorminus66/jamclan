@@ -330,12 +330,11 @@ describe('scoring & ballot validation', () => {
     expect(live[0].isOwnSubmission).toBe(true);
     expect(live[1].isOwnSubmission).toBe(false);
     expect(live[1].myPoints).toBe(5);
-    expect(live[3].anonymousComments).toEqual([
-      { points: 4, comment: 'Strong pick', isMyVote: true },
-    ]);
+    // Voting comments are withheld from live results until final results
+    expect(live.every((r) => r.anonymousComments.length === 0)).toBe(true);
   });
 
-  it('hides submission comments during live voting when hide_note_until_results is set, and reveals them in final results', () => {
+  it('hides all submission comments during live voting, and reveals them in final results', () => {
     const members: LeagueMemberRow[] = [
       { league_id: 'l1', user_id: 'u1', role: 'host', joined_at: '', display_name: 'Alice', username: 'alice', avatar_hue: 10 },
       { league_id: 'l1', user_id: 'u2', role: 'member', joined_at: '', display_name: 'Bob', username: 'bob', avatar_hue: 60 },
@@ -358,8 +357,8 @@ describe('scoring & ballot validation', () => {
     ];
 
     const liveForAlice = computeLiveRoundResults(subs, votes, members, 'u1');
-    expect(liveForAlice.find((r) => r.submissionId === 's-visible')?.note).toBe('Visible now');
-    expect(liveForAlice.find((r) => r.submissionId === 's-visible')?.noteHiddenUntilResults).toBe(false);
+    expect(liveForAlice.find((r) => r.submissionId === 's-visible')?.note).toBe('');
+    expect(liveForAlice.find((r) => r.submissionId === 's-visible')?.noteHiddenUntilResults).toBe(true);
     expect(liveForAlice.find((r) => r.submissionId === 's-hidden')?.note).toBe('');
     expect(liveForAlice.find((r) => r.submissionId === 's-hidden')?.noteHiddenUntilResults).toBe(false);
 
