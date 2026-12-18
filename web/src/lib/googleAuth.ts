@@ -81,9 +81,11 @@ export function loadGoogleIdentityServices(): Promise<GoogleAccountsId> {
 function computeGoogleButtonWidth(container: HTMLElement): number {
   const rectWidth = container.getBoundingClientRect().width;
   const parentWidth = container.parentElement?.getBoundingClientRect().width ?? 0;
-  const available = Math.floor(rectWidth || parentWidth || 280);
+  // Google's iframe renders a few px wider than the requested width; keep a safety
+  // margin so the button is never clipped on the right edge.
+  const available = Math.floor(rectWidth || parentWidth || 280) - 8;
   if (available <= 0) return 260;
-  return Math.min(360, available >= 200 ? available : Math.max(160, available));
+  return Math.max(160, Math.min(360, available));
 }
 
 export async function renderGoogleSignInButton(params: {

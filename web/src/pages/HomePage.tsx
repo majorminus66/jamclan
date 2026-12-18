@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Disc, ListMusic, Plus, Ticket, Trophy } from 'lucide-react';
 import { AvatarChip } from '../components/AvatarChip';
@@ -33,6 +33,10 @@ export function HomePage() {
     setJoinOpen(true);
   };
 
+  // The invite code from a `?join=` link we've already turned into an open modal,
+  // so re-runs of the effect below (auth refresh, URL clean-up) never reset it.
+  const handledJoinCode = useRef<string | null>(null);
+
   const loadLeagues = useCallback(async () => {
     if (!user) {
       setLeagues([]);
@@ -64,10 +68,14 @@ export function HomePage() {
     const searchJoin = new URLSearchParams(window.location.search).get('join');
     const joinParam = hashJoin || searchJoin;
     if (joinParam) {
-      setInitialInviteCode(normalizeInviteCodeInput(joinParam));
+      const code = normalizeInviteCodeInput(joinParam);
+      setInitialInviteCode(code);
       setJoinMode('any');
       if (user) {
-        setJoinOpen(true);
+        if (handledJoinCode.current !== code || !joinOpen) {
+          handledJoinCode.current = code;
+          setJoinOpen(true);
+        }
         if (hashJoin) {
           const next = new URLSearchParams(searchParams);
           next.delete('join');
@@ -82,6 +90,7 @@ export function HomePage() {
         openAuthModal();
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, setSearchParams, user, authLoading, openAuthModal]);
 
   return (

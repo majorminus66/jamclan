@@ -19,13 +19,20 @@ import {
 import type { User } from '../lib/types';
 import { useToast } from './ToastContext';
 
+export type AuthModalMode = 'login' | 'register';
+
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
   googleClientId: string;
   spotifySession: SpotifySession | null;
   authModalOpen: boolean;
-  openAuthModal: () => void;
+  /** Tab the auth modal should open on. */
+  authModalMode: AuthModalMode;
+  /** Increments on every open, so the modal can start from a clean form each time. */
+  authModalSession: number;
+  /** Opens the auth modal on the given tab (defaults to "Sign In"). Safe as an onClick handler. */
+  openAuthModal: (mode?: AuthModalMode | unknown) => void;
   closeAuthModal: () => void;
   loginWithGoogle: (credential: string) => Promise<void>;
   login: (username: string, password: string) => Promise<void>;
@@ -45,6 +52,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     getStoredSpotifySession()
   );
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('login');
+  const [authModalSession, setAuthModalSession] = useState(0);
+
+  // Stable identities so effects that depend on these don't re-run on every render.
+  const openAuthModal = useCallback((mode?: AuthModalMode | unknown) => {
+    setAuthModalMode(mode === 'register' ? 'register' : 'login');
+    setAuthModalSession((n) => n + 1);
+    setAuthModalOpen(true);
+  }, []);
+  const closeAuthModal = useCallback(() => {
+    setAuthModalOpen(false);
+  }, []);
   const { showToast } = useToast();
 
   useEffect(() => {
@@ -126,6 +145,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     setAuthToken(null);
     setUser(null);
+    // Drop any auth form state left over from the previous session.
+    setAuthModalOpen(false);
+    setAuthModalMode('login');
+    setAuthModalSession((n) => n + 1);
     disableGoogleAutoSelect();
   }, []);
 
@@ -147,8 +170,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         googleClientId,
         spotifySession,
         authModalOpen,
-        openAuthModal: () => setAuthModalOpen(true),
-        closeAuthModal: () => setAuthModalOpen(false),
+        authModalMode,
+        authModalSession,
+        openAuthModal,
+        closeAuthModal,
         loginWithGoogle,
         login,
         register,

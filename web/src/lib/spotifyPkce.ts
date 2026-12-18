@@ -298,9 +298,15 @@ export async function createRoundPlaylist(params: {
   };
 }
 
-export async function searchSpotifyWithUserToken(query: string): Promise<SpotifyTrackSummary[]> {
+export async function searchSpotifyWithUserToken(
+  query: string,
+  options: { throwOnError?: boolean } = {}
+): Promise<SpotifyTrackSummary[]> {
   const token = await getValidSpotifyToken();
-  if (!token) return [];
+  if (!token) {
+    if (options.throwOnError) throw new Error('Spotify session expired (401) — reconnect Spotify.');
+    return [];
+  }
 
   const url = new URL('https://api.spotify.com/v1/search');
   url.searchParams.set('q', query);
@@ -310,7 +316,10 @@ export async function searchSpotifyWithUserToken(query: string): Promise<Spotify
   const res = await fetch(url.toString(), {
     headers: { Authorization: `Bearer ${token}` },
   });
-  if (!res.ok) return [];
+  if (!res.ok) {
+    if (options.throwOnError) throw new Error(`Spotify search failed (${res.status}).`);
+    return [];
+  }
 
   const data = (await res.json()) as {
     tracks?: {

@@ -6,8 +6,17 @@ import { renderGoogleSignInButton } from '../lib/googleAuth';
 import { Modal } from './Modal';
 
 export function AuthModal() {
-  const { authModalOpen, closeAuthModal, googleClientId, loginWithGoogle, login, register } =
-    useAuth();
+  const {
+    user,
+    authModalOpen,
+    authModalMode,
+    authModalSession,
+    closeAuthModal,
+    googleClientId,
+    loginWithGoogle,
+    login,
+    register,
+  } = useAuth();
   const { showToast } = useToast();
   const googleBtnRef = useRef<HTMLDivElement | null>(null);
 
@@ -17,11 +26,29 @@ export function AuthModal() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [googleReady, setGoogleReady] = useState(false);
+
+  const resetForm = (nextMode: 'login' | 'register') => {
+    setMode(nextMode);
+    setUsername('');
+    setDisplayName('');
+    setPassword('');
+    setError('');
+    setBusy(false);
+  };
+
+  // Start every open from a clean form on the requested tab, and wipe the fields
+  // when the modal closes or the signed-in user changes (e.g. logout).
+  useEffect(() => {
+    resetForm(authModalMode);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authModalOpen, authModalSession, authModalMode, user?.id]);
 
   useEffect(() => {
     if (!authModalOpen || !googleClientId || !googleBtnRef.current) return;
     let cleanup: (() => void) | undefined;
     let active = true;
+    setGoogleReady(false);
 
     void renderGoogleSignInButton({
       container: googleBtnRef.current,
@@ -43,6 +70,7 @@ export function AuthModal() {
         if (active) setError(msg);
       },
     }).then((fn) => {
+      if (active) setGoogleReady(true);
       if (!active) {
         fn();
       } else {
@@ -61,6 +89,22 @@ export function AuthModal() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
+    if (!username.trim()) {
+      setError('Enter your username.');
+      return;
+    }
+    if (mode === 'register' && !displayName.trim()) {
+      setError('Enter a display name your friends will see.');
+      return;
+    }
+    if (password.length < 4) {
+      setError(
+        password.length === 0
+          ? 'Enter your PIN or password.'
+          : 'Your PIN or password must be at least 4 characters.'
+      );
+      return;
+    }
     setBusy(true);
     try {
       if (mode === 'login') {
@@ -96,7 +140,12 @@ export function AuthModal() {
 
         <div className="stack-md" style={{ marginBottom: 18 }}>
           {googleClientId ? (
-            <div className="google-signin-slot">
+            <div className="google-signin-slot" aria-busy={!googleReady}>
+              {!googleReady && (
+                <div className="google-signin-placeholder" aria-hidden="true">
+                  Loading Google Sign-In…
+                </div>
+              )}
               <div
                 ref={googleBtnRef}
                 id="google-signin-btn-container"
@@ -116,11 +165,21 @@ export function AuthModal() {
           </div>
         </div>
 
-        <div className="neu-tabs" style={{ marginBottom: 18 }}>
+        {/* Keyed on the mode so the tab buttons remount on switch: no hover / focus /
+            transition state from the previously selected tab can linger. */}
+        <div
+          key={mode}
+          className="neu-tabs auth-tabs"
+          role="tablist"
+          aria-label="Sign in or create an account"
+          style={{ marginBottom: 18 }}
+        >
           <button
             type="button"
             id="auth-tab-login"
-            className={`neu-tab ${mode === 'login' ? 'active' : ''}`}
+            role="tab"
+            aria-selected={mode === 'login'}
+            className={mode === 'login' ? 'neu-tab active' : 'neu-tab'}
             onClick={() => {
               setMode('login');
               setError('');
@@ -131,7 +190,9 @@ export function AuthModal() {
           <button
             type="button"
             id="auth-tab-register"
-            className={`neu-tab ${mode === 'register' ? 'active' : ''}`}
+            role="tab"
+            aria-selected={mode === 'register'}
+            className={mode === 'register' ? 'neu-tab active' : 'neu-tab'}
             onClick={() => {
               setMode('register');
               setError('');
@@ -141,7 +202,14 @@ export function AuthModal() {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="stack-md">
+        <form
+          key={authModalSession}
+          onSubmit={handleSubmit}
+          className="stack-md"
+          // Inline validation messages instead of the browser's
+          // "Please fill out this field." bubbles.
+          noValidate
+        >
           <div className="field-group">
             <label htmlFor="auth-username" className="field-label">
               Username
@@ -184,7 +252,7 @@ export function AuthModal() {
               className="neu-input"
               type="password"
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-              placeholder="••••"
+              placeholder="At least 4 characters"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
