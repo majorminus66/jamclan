@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Ticket, X } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
@@ -29,10 +29,22 @@ export function JoinCodeModal({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // Seed the field only when the modal opens (or a new pre-filled code arrives while it
+  // is open). Parent re-renders, URL clean-up, or clearing `initialCode` afterwards must
+  // never wipe what's in the box before the user presses Join.
+  const wasOpen = useRef(false);
   useEffect(() => {
-    if (open) {
+    if (!open) {
+      wasOpen.current = false;
+      return;
+    }
+    const seed = initialCode ? normalizeInviteCodeInput(initialCode) : '';
+    if (!wasOpen.current) {
+      wasOpen.current = true;
       setError('');
-      setInviteCode(initialCode ? normalizeInviteCodeInput(initialCode) : '');
+      setInviteCode(seed);
+    } else if (seed) {
+      setInviteCode(seed);
     }
   }, [open, initialCode]);
 
@@ -49,8 +61,11 @@ export function JoinCodeModal({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     setError('');
-    const normalized = normalizeInviteCodeInput(inviteCode);
+    // Fall back to the pre-filled code if the field state hasn't caught up yet.
+    const normalized =
+      normalizeInviteCodeInput(inviteCode) || normalizeInviteCodeInput(initialCode);
     if (!normalized) {
       setError('Enter an invite code to join.');
       return;
@@ -66,7 +81,6 @@ export function JoinCodeModal({
             : `Joined "${res.league.name}"!`,
           'success'
         );
-        setInviteCode('');
         onJoinedLeague(res.league.id);
       } else {
         showToast(
@@ -75,7 +89,6 @@ export function JoinCodeModal({
             : `Joined clan "${res.clan.name}"!`,
           'success'
         );
-        setInviteCode('');
         onJoinedClan(res.clan.id);
       }
     } catch (err) {
@@ -99,7 +112,7 @@ export function JoinCodeModal({
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="stack-md">
+      <form onSubmit={handleSubmit} className="stack-md" noValidate>
         <div className="field-group">
           <label htmlFor="join-code-input" className="field-label">
             {mode === 'clan' ? 'Clan Invite Code' : 'Invite Code'}
@@ -116,7 +129,6 @@ export function JoinCodeModal({
             autoCapitalize="characters"
             spellCheck={false}
             style={{ letterSpacing: '0.14em', fontWeight: 700, textTransform: 'uppercase' }}
-            required
           />
           <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
             {mode === 'clan'

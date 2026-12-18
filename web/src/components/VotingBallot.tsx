@@ -88,7 +88,11 @@ export function VotingBallot({
     };
   }, [ballotTracks, pointsMap, effectivePointBudget, effectiveDownvoteBudget]);
 
+  // A submitted ballot is final: every score and comment control is locked.
+  const locked = hasVoted || saving;
+
   const adjustPoints = (trackId: string, delta: number) => {
+    if (hasVoted) return;
     setError('');
     setPointsMap((prev) => {
       const current = prev[trackId] ?? 0;
@@ -366,12 +370,16 @@ export function VotingBallot({
                     style={{ flex: 1, minWidth: 'min(190px, 100%)', padding: '10px 13px' }}
                     type="text"
                     maxLength={280}
-                    placeholder="Leave a comment"
+                    placeholder={hasVoted ? 'No comment' : 'Leave a comment'}
                     aria-label={`Leave a comment on ${track.trackName}`}
                     value={commentsMap[track.id] ?? ''}
-                    onChange={(e) =>
-                      setCommentsMap((prev) => ({ ...prev, [track.id]: e.target.value }))
-                    }
+                    readOnly={hasVoted}
+                    disabled={locked}
+                    aria-readonly={hasVoted}
+                    onChange={(e) => {
+                      if (hasVoted) return;
+                      setCommentsMap((prev) => ({ ...prev, [track.id]: e.target.value }));
+                    }}
                   />
 
                   <div className="row-gap">
@@ -391,7 +399,7 @@ export function VotingBallot({
                             className="stepper-btn"
                             aria-label={`Decrease points for ${track.trackName}`}
                             onClick={() => adjustPoints(track.id, -1)}
-                            disabled={!canStepDown}
+                            disabled={locked || !canStepDown}
                           >
                             <Minus size={14} />
                           </button>
@@ -415,7 +423,7 @@ export function VotingBallot({
                             className="stepper-btn"
                             aria-label={`Increase points for ${track.trackName}`}
                             onClick={() => adjustPoints(track.id, 1)}
-                            disabled={!canStepUp}
+                            disabled={locked || !canStepUp}
                           >
                             <Plus size={14} />
                           </button>

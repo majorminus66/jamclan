@@ -697,10 +697,27 @@
     color 0.18s ease;
 }
 
-.neu-tab:hover {
-  color: var(--ink-primary);
-  transform: translateY(-2px);
-  box-shadow: var(--neu-shadow);
+/* Only real hover devices get hover lift; on touch screens :hover "sticks" to the
+   last tapped tab and made a deselected tab look still selected. */
+@media (hover: hover) and (pointer: fine) {
+  .neu-tab:hover {
+    color: var(--ink-primary);
+    transform: translateY(-2px);
+    box-shadow: var(--neu-shadow);
+  }
+}
+
+/* An inactive tab never carries the selected border / glow, whatever its
+   hover / focus / active state. */
+.neu-tab:not(.active),
+.neu-tab:not(.active):focus,
+.neu-tab:not(.active):active {
+  border-color: rgba(255, 255, 255, 0.72);
+  background: linear-gradient(145deg, var(--bg-surface-hi), var(--bg-surface-lo));
+}
+
+.neu-tab:focus:not(:focus-visible) {
+  outline: none;
 }
 
 .neu-tab:active {
@@ -717,10 +734,12 @@
     var(--neu-selected-ring);
 }
 
-.neu-tab.active:hover {
-  box-shadow:
-    var(--neu-shadow),
-    var(--neu-selected-ring);
+@media (hover: hover) and (pointer: fine) {
+  .neu-tab.active:hover {
+    box-shadow:
+      var(--neu-shadow),
+      var(--neu-selected-ring);
+  }
 }
 
 /* ---------- Modals ---------- */
@@ -803,26 +822,48 @@
 }
 
 .google-signin-slot {
+  /* Fixed height reserved up front so the async Google button never shifts layout. */
+  position: relative;
   width: 100%;
   max-width: 100%;
-  min-height: 44px;
-  padding: 2px 0;
+  height: 48px;
+  min-height: 48px;
   display: flex;
   justify-content: center;
   align-items: center;
-  overflow-x: hidden;
+  overflow: visible;
+}
+
+.google-signin-placeholder {
+  position: absolute;
+  inset: 4px 0;
+  margin: 0 auto;
+  max-width: 360px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+  border: 1px dashed rgba(120, 130, 160, 0.35);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  pointer-events: none;
 }
 
 .google-signin-mount {
   width: 100%;
-  max-width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+  height: 44px;
   display: flex;
   justify-content: center;
   align-items: center;
 }
 
+.google-signin-mount > div,
 .google-signin-mount iframe {
   max-width: 100% !important;
+  margin: 0 auto !important;
 }
 
 .auth-divider {
@@ -1872,4 +1913,10 @@
     width: 46px;
     height: 46px;
   }
+}
+
+/* Dimmed placeholders so empty fields (e.g. PIN) never look pre-filled. */
+.neu-input::placeholder {
+  opacity: 0.75;
+  font-style: italic;
 }
