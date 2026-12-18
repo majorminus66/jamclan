@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, Clock, ListMusic, Lock, Sparkles } from 'lucide-react';
 import { AvatarChip } from '../components/AvatarChip';
@@ -31,7 +31,7 @@ function toIsoOrNull(localDateTime: string): string | null {
 
 export function RoundPage() {
   const { leagueId = '', roundId = '' } = useParams();
-  const { user, spotifySession, connectSpotify, openAuthModal } = useAuth();
+  const { user, loading: authLoading, spotifySession, connectSpotify, openAuthModal } = useAuth();
   const { showToast } = useToast();
 
   const [data, setData] = useState<RoundWorkspacePayload | null>(null);
@@ -47,29 +47,65 @@ export function RoundPage() {
   const [editSubDeadline, setEditSubDeadline] = useState('');
   const [editVoteDeadline, setEditVoteDeadline] = useState('');
 
-  const loadRound = useCallback(async () => {
-    if (!user || !roundId) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError('');
-    try {
-      const res = await api.getRound(roundId);
-      setData(res);
-      setEditOpensAt(toLocalDateTimeInput(res.round.opensAt));
-      setEditSubDeadline(toLocalDateTimeInput(res.round.submissionDeadline));
-      setEditVoteDeadline(toLocalDateTimeInput(res.round.votingDeadline));
-      setVotingTab(res.hasVoted && res.liveResults ? 'results' : 'ballot');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load round.');
-    } finally {
-      setLoading(false);
-    }
-  }, [roundId, user]);
+  // Monotonic request id: only the newest response may update state, so a slow,
+  // older request can never overwrite fresher counts.
+  const loadSeq = useRef(0);
+
+  const loadRound = useCallback(
+    async (options: { silent?: boolean } = {}) => {
+      if (!user || !roundId) {
+        setLoading(false);
+        return;
+      }
+      const seq = ++loadSeq.current;
+      if (!options.silent) {
+        setLoading(true);
+        setError('');
+      }
+      try {
+        const res = await api.getRound(roundId);
+        if (seq !== loadSeq.current) return;
+        setData(res);
+        setError('');
+        setEditOpensAt(toLocalDateTimeInput(res.round.opensAt));
+        setEditSubDeadline(toLocalDateTimeInput(res.round.submissionDeadline));
+        setEditVoteDeadline(toLocalDateTimeInput(res.round.votingDeadline));
+        if (!options.silent) {
+          setVotingTab(res.hasVoted && res.liveResults ? 'results' : 'ballot');
+        }
+      } catch (err) {
+        if (seq !== loadSeq.current) return;
+        if (!options.silent) {
+          setError(err instanceof Error ? err.message : 'Failed to load round.');
+        }
+      } finally {
+        if (seq === loadSeq.current) setLoading(false);
+      }
+    },
+    [roundId, user]
+  );
 
   useEffect(() => {
+    // Drop any previous round's data so a different round never renders stale counts.
+    setData(null);
     void loadRound();
+  }, [loadRound]);
+
+  // Re-sync when the page is restored from the back/forward cache or the tab regains
+  // focus, so counts never stay stale after activity elsewhere.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === 'visible') void loadRound({ silent: true });
+    };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) void loadRound({ silent: true });
+    };
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('pageshow', onPageShow);
+    };
   }, [loadRound]);
 
   const handleWorkspaceUpdated = useCallback(
@@ -162,6 +198,14 @@ export function RoundPage() {
       setPlaylistBusy(false);
     }
   };
+
+  if (!user && authLoading) {
+    return (
+      <main className="page-container" style={{ paddingTop: 28 }}>
+        <div className="neu-card" style={{ padding: 32 }}>Loading round...</div>
+      </main>
+    );
+  }
 
   if (!user) {
     return (

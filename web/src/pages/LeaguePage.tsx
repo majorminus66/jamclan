@@ -53,7 +53,7 @@ const INITIAL_RULES_DRAFT: LeagueRulesDraft = {
 export function LeaguePage() {
   const { leagueId = '' } = useParams();
   const navigate = useNavigate();
-  const { user, openAuthModal } = useAuth();
+  const { user, loading: authLoading, openAuthModal } = useAuth();
   const { showToast } = useToast();
 
   const [data, setData] = useState<LeagueDetailPayload | null>(null);
@@ -106,40 +106,75 @@ export function LeaguePage() {
     };
   }, [leagueMenuOpen]);
 
-  const loadLeague = useCallback(async () => {
-    if (!user || !leagueId) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError('');
-    try {
-      const res = await api.getLeague(leagueId);
-      setData(res);
-      setEditName(res.league.name);
-      setEditDesc(res.league.description);
-      setEditRules({
-        songsPerRound: res.league.rules.songsPerRound,
-        pointsPerRound: res.league.rules.pointsPerRound,
-        maxPointsPerSong: res.league.rules.maxPointsPerSong,
-        downvotesPerRound: res.league.rules.downvotesPerRound,
-        maxDownvotesPerSong: res.league.rules.maxDownvotesPerSong,
-        requireAllDownvotes: res.league.rules.requireAllDownvotes,
-        deadlineMode: res.league.deadlines.mode,
-        submissionDurationHours: res.league.deadlines.submissionDurationHours,
-        votingDurationHours: res.league.deadlines.votingDurationHours,
-        breakBetweenRoundsHours: res.league.deadlines.breakBetweenRoundsHours,
-        scheduleApplyScope: 'upcoming',
-      });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load league.');
-    } finally {
-      setLoading(false);
-    }
-  }, [leagueId, user]);
+  // Monotonic request id: only the newest response may update state, so an older,
+  // slower request can never overwrite fresher submission/vote counts.
+  const loadSeq = useRef(0);
+
+  const loadLeague = useCallback(
+    async (options: { silent?: boolean } = {}) => {
+      if (!user || !leagueId) {
+        setLoading(false);
+        return;
+      }
+      const seq = ++loadSeq.current;
+      if (!options.silent) {
+        setLoading(true);
+        setError('');
+      }
+      try {
+        const res = await api.getLeague(leagueId);
+        if (seq !== loadSeq.current) return;
+        setData(res);
+        setError('');
+        if (options.silent) return; // keep any in-progress settings edits intact
+        setEditName(res.league.name);
+        setEditDesc(res.league.description);
+        setEditRules({
+          songsPerRound: res.league.rules.songsPerRound,
+          pointsPerRound: res.league.rules.pointsPerRound,
+          maxPointsPerSong: res.league.rules.maxPointsPerSong,
+          downvotesPerRound: res.league.rules.downvotesPerRound,
+          maxDownvotesPerSong: res.league.rules.maxDownvotesPerSong,
+          requireAllDownvotes: res.league.rules.requireAllDownvotes,
+          deadlineMode: res.league.deadlines.mode,
+          submissionDurationHours: res.league.deadlines.submissionDurationHours,
+          votingDurationHours: res.league.deadlines.votingDurationHours,
+          breakBetweenRoundsHours: res.league.deadlines.breakBetweenRoundsHours,
+          scheduleApplyScope: 'upcoming',
+        });
+      } catch (err) {
+        if (seq !== loadSeq.current) return;
+        if (!options.silent) {
+          setError(err instanceof Error ? err.message : 'Failed to load league.');
+        }
+      } finally {
+        if (seq === loadSeq.current) setLoading(false);
+      }
+    },
+    [leagueId, user]
+  );
 
   useEffect(() => {
+    // Drop any previous league's data so stale counts are never rendered.
+    setData(null);
     void loadLeague();
+  }, [loadLeague]);
+
+  // Re-sync when restored from the back/forward cache or when the tab becomes visible
+  // again, so the Current Round card always reflects the latest counts.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === 'visible') void loadLeague({ silent: true });
+    };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) void loadLeague({ silent: true });
+    };
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('pageshow', onPageShow);
+    };
   }, [loadLeague]);
 
   const copyInvite = async () => {
@@ -221,6 +256,14 @@ export function LeaguePage() {
       setSavingSettings(false);
     }
   };
+
+  if (!user && authLoading) {
+    return (
+      <main className="page-container" style={{ paddingTop: 28 }}>
+        <div className="neu-card" style={{ padding: 32 }}>Loading league...</div>
+      </main>
+    );
+  }
 
   if (!user) {
     return (

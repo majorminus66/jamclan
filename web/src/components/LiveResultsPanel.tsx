@@ -51,7 +51,7 @@ export function LiveResultsPanel({
               </span>
             </div>
             <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
-              Unlocked because you voted — submitters and voters remain anonymous until voting closes.
+              Unlocked because you voted — submitters, voters, and comments stay hidden until all ballots are in.
             </p>
           </div>
 
@@ -176,15 +176,10 @@ export function LiveResultsPanel({
                 </div>
               </div>
 
-              {item.note && (
-                <div className="neu-inset result-note-box">
-                  <span className="result-note-label">Submitter note</span>
-                  <p className="result-note-text">{item.note}</p>
-                </div>
-              )}
-              {!item.note && item.noteHiddenUntilResults && (
+              {/* Comments are never shown before final results. */}
+              {item.noteHiddenUntilResults && (
                 <div style={{ fontSize: '0.8rem', color: 'var(--ink-muted)', fontStyle: 'italic' }}>
-                  Your comment is hidden until voting ends.
+                  Your comment is hidden until final results are revealed.
                 </div>
               )}
 
@@ -192,36 +187,6 @@ export function LiveResultsPanel({
                 <SpotifyEmbed kind="track" spotifyId={item.spotifyTrackId} title={item.trackName} />
               )}
 
-              {item.anonymousComments.length > 0 && (
-                <div className="result-voters-list">
-                  {item.anonymousComments.map((c, idx) => {
-                    const commentText = c.comment.trim();
-                    const scoreClass =
-                      c.points > 0
-                        ? 'is-positive'
-                        : c.points < 0
-                          ? 'is-negative'
-                          : 'is-neutral';
-
-                    return (
-                      <div
-                        key={idx}
-                        className={`result-voter-row${commentText ? ' has-comment' : ''}`}
-                      >
-                        <div className="result-voter-header">
-                          <span className="result-voter-name" style={{ color: 'var(--ink-secondary)' }}>
-                            {c.isMyVote ? 'You' : 'Anonymous'}
-                          </span>
-                          <span className={`result-vote-badge tabular-nums ${scoreClass}`}>
-                            {c.points > 0 ? `+${c.points}` : c.points}
-                          </span>
-                        </div>
-                        {commentText && <p className="result-voter-comment">{commentText}</p>}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
             </article>
           );
         })}

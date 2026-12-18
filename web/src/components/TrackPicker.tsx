@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
 import { formatDuration } from '../lib/format';
-import { searchSpotifyWithUserToken } from '../lib/spotifyPkce';
+import { getSpotifyTrackWithUserToken, searchSpotifyWithUserToken } from '../lib/spotifyPkce';
 import type { RoundStatus, SpotifyTrackSummary, SubmissionItem } from '../lib/types';
 import { AlbumArt } from './AlbumArt';
 import { SpotifyEmbed } from './SpotifyEmbed';
@@ -22,6 +22,17 @@ function looksLikeSpotifyTrackLink(value: string): boolean {
     trimmed.startsWith('https://open.spotify.com/track/') ||
     trimmed.startsWith('http://open.spotify.com/track/') ||
     trimmed.startsWith('spotify:track:')
+  );
+}
+
+function isMetadataIncomplete(track: SpotifyTrackSummary): boolean {
+  const artists = track.artists?.trim() ?? '';
+  return (
+    !artists ||
+    artists === 'Spotify Track' ||
+    artists === 'Unknown Artist' ||
+    !track.album?.trim() ||
+    !(track.durationMs > 0)
   );
 }
 
@@ -47,13 +58,34 @@ export function TrackPicker({ roundId, slotIndex, existing, onSaved }: TrackPick
       : null
   );
   const [note, setNote] = useState(existing?.note ?? '');
-  const [hideNoteUntilResults, setHideNoteUntilResults] = useState(
-    Boolean(existing?.hideNoteUntilResults)
-  );
   const [showPreview, setShowPreview] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  // A pasted link resolved without full metadata (no Worker Spotify secret): fill in
+  // artist / album / duration from the connected user's Spotify account when available.
+  const enrichResolvedTrack = async (track: SpotifyTrackSummary): Promise<SpotifyTrackSummary> => {
+    if (!spotifySession || !isMetadataIncomplete(track)) return track;
+    try {
+      const full = await getSpotifyTrackWithUserToken(track.id);
+      if (!full) return track;
+      return {
+        ...track,
+        name: track.name || full.name,
+        artists:
+          track.artists && track.artists !== 'Spotify Track' && track.artists !== 'Unknown Artist'
+            ? track.artists
+            : full.artists,
+        album: track.album || full.album,
+        albumArtUrl: track.albumArtUrl || full.albumArtUrl,
+        durationMs: track.durationMs > 0 ? track.durationMs : full.durationMs,
+      };
+    } catch {
+      return track;
+    }
+  };
+
+  const existingKey = existing ? `${existing.id}:${existing.updatedAt}` : '';
   useEffect(() => {
     if (existing) {
       setSelected({
@@ -66,13 +98,14 @@ export function TrackPicker({ roundId, slotIndex, existing, onSaved }: TrackPick
         spotifyUrl: existing.spotifyUrl,
       });
       setNote(existing.note);
-      setHideNoteUntilResults(Boolean(existing.hideNoteUntilResults));
     } else {
       setSelected(null);
       setNote('');
-      setHideNoteUntilResults(false);
     }
-  }, [existing]);
+    // Only re-seed when the saved submission actually changes (not on every refetch),
+    // so a background refresh doesn't discard an in-progress edit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [existingKey]);
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -89,7 +122,7 @@ export function TrackPicker({ roundId, slotIndex, existing, onSaved }: TrackPick
       try {
         if (looksLikeSpotifyTrackLink(trimmed)) {
           const resolved = await api.resolveSpotifyTrack(trimmed);
-          setResults([resolved.track]);
+          setResults([await enrichResolvedTrack(resolved.track)]);
           return;
         }
 
@@ -133,7 +166,7 @@ export function TrackPicker({ roundId, slotIndex, existing, onSaved }: TrackPick
     setError('');
     try {
       const res = await api.resolveSpotifyTrack(trimmed);
-      setSelected(res.track);
+      setSelected(await enrichResolvedTrack(res.track));
       setResults([]);
       setQuery('');
       setShowPreview(true);
@@ -163,7 +196,7 @@ export function TrackPicker({ roundId, slotIndex, existing, onSaved }: TrackPick
         durationMs: selected.durationMs,
         spotifyUrl: selected.spotifyUrl,
         note,
-        hideNoteUntilResults,
+        hideNoteUntilResults: true,
       });
       if (!res.autoAdvancedTo) {
         showToast('Submission locked in!', 'success');
@@ -183,7 +216,6 @@ export function TrackPicker({ roundId, slotIndex, existing, onSaved }: TrackPick
       await api.deleteSubmission(roundId, slotIndex);
       setSelected(null);
       setNote('');
-      setHideNoteUntilResults(false);
       showToast('Submission removed', 'info');
       await onSaved();
     } catch (err) {
@@ -268,6 +300,7 @@ export function TrackPicker({ roundId, slotIndex, existing, onSaved }: TrackPick
               type="button"
               onClick={() => {
                 setSelected(track);
+                setError('');
                 setResults([]);
                 setQuery('');
                 setShowPreview(false);
@@ -333,37 +366,8 @@ export function TrackPicker({ roundId, slotIndex, existing, onSaved }: TrackPick
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
-        <div
-          className="neu-tabs"
-          role="radiogroup"
-          aria-label="Comment visibility"
-          style={{ marginTop: 4 }}
-        >
-          <button
-            type="button"
-            id={`track-note-show-${slotIndex}`}
-            role="radio"
-            aria-checked={!hideNoteUntilResults}
-            className={`neu-tab ${!hideNoteUntilResults ? 'active' : ''}`}
-            onClick={() => setHideNoteUntilResults(false)}
-          >
-            Show during voting
-          </button>
-          <button
-            type="button"
-            id={`track-note-hide-${slotIndex}`}
-            role="radio"
-            aria-checked={hideNoteUntilResults}
-            className={`neu-tab ${hideNoteUntilResults ? 'active' : ''}`}
-            onClick={() => setHideNoteUntilResults(true)}
-          >
-            Hide until voting ends
-          </button>
-        </div>
         <span style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
-          {hideNoteUntilResults
-            ? 'Your comment stays hidden during voting and is revealed once voting ends.'
-            : 'Your comment is shown anonymously with your track before and during voting.'}
+          Comments stay hidden until all ballots are in and final results are revealed.
         </span>
       </div>
 

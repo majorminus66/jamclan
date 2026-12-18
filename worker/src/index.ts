@@ -40,6 +40,19 @@ export function createApp() {
     return corsMiddleware(c, next);
   });
 
+  // API responses are per-user, live game state: never let browsers, proxies, or the
+  // bfcache serve a stale copy (e.g. on F5 of a league/round page).
+  app.use('/api/*', async (c, next) => {
+    await next();
+    c.res.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    c.res.headers.set('Pragma', 'no-cache');
+    c.res.headers.set('Expires', '0');
+    const vary = c.res.headers.get('Vary');
+    if (!vary || !/authorization/i.test(vary)) {
+      c.res.headers.set('Vary', vary ? `${vary}, Authorization` : 'Authorization');
+    }
+  });
+
   app.get('/api/health', (c) => {
     const googleClientId = c.env?.GOOGLE_CLIENT_ID?.trim() || null;
     return c.json({

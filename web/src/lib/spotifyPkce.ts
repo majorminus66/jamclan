@@ -335,3 +335,34 @@ export async function searchSpotifyWithUserToken(query: string): Promise<Spotify
     spotifyUrl: t.external_urls?.spotify ?? `https://open.spotify.com/track/${t.id}`,
   }));
 }
+
+/** Look up one track's full metadata with the connected user's Spotify token. */
+export async function getSpotifyTrackWithUserToken(
+  trackId: string
+): Promise<SpotifyTrackSummary | null> {
+  const token = await getValidSpotifyToken();
+  if (!token) return null;
+
+  const res = await fetch(`https://api.spotify.com/v1/tracks/${encodeURIComponent(trackId)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) return null;
+
+  const t = (await res.json()) as {
+    id: string;
+    name: string;
+    duration_ms: number;
+    external_urls?: { spotify?: string };
+    artists?: Array<{ name: string }>;
+    album?: { name?: string; images?: Array<{ url: string }> };
+  };
+  return {
+    id: t.id,
+    name: t.name,
+    artists: (t.artists ?? []).map((a) => a.name).join(', ') || 'Unknown Artist',
+    album: t.album?.name ?? '',
+    albumArtUrl: t.album?.images?.[1]?.url ?? t.album?.images?.[0]?.url ?? '',
+    durationMs: t.duration_ms ?? 0,
+    spotifyUrl: t.external_urls?.spotify ?? `https://open.spotify.com/track/${t.id}`,
+  };
+}

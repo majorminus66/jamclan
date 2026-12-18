@@ -132,12 +132,15 @@ export function RelationshipsPanel({
                 </div>
               </div>
               <div style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>
-                {active.greatestCritic.points > 0
-                  ? `+${active.greatestCritic.points} pts`
-                  : `${active.greatestCritic.points} pts`}
-                {active.greatestCritic.downvotes > 0
-                  ? ` · -${active.greatestCritic.downvotes} downvote pts`
-                  : ` across ${active.greatestCritic.roundsScored} rounds`}
+                Gave you{' '}
+                <strong>
+                  {active.greatestCritic.points > 0
+                    ? `+${active.greatestCritic.points}`
+                    : active.greatestCritic.points}{' '}
+                  net pts
+                </strong>{' '}
+                across {active.greatestCritic.roundsScored}{' '}
+                {active.greatestCritic.roundsScored === 1 ? 'round' : 'rounds'}
               </div>
               {active.greatestCriticOf && (
                 <div style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
