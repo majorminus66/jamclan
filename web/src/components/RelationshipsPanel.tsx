@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Flame, Handshake, HeartHandshake, ShieldAlert, Swords } from 'lucide-react';
+import { oneDecimal, plural, signedPts } from '../lib/format';
 import type { UserRelationshipSummary } from '../lib/types';
 import { AvatarChip } from './AvatarChip';
 
@@ -33,12 +34,15 @@ export function RelationshipsPanel({
   );
   if (!hasAnyCard) return null;
 
-  const leaguesLabel =
-    active.leaguesCount > 1
-      ? `${active.leaguesCount} completed leagues together`
-      : active.leaguesCount === 1
-        ? '1 completed league'
-        : 'Completed rounds';
+  // Describe exactly what the selected toggle covers: the primary scope is this league's
+  // completed rounds (the league may still be in progress); the secondary scope is every
+  // completed league you've shared with these players.
+  const showingSecondary = active === secondary && active !== primary;
+  const defaultSubtitle = showingSecondary
+    ? `Fan loyalty and voting alignment across ${plural(active.leaguesCount, 'completed league')} together.`
+    : primaryLabel === 'This League'
+      ? 'Fan loyalty and voting alignment from completed rounds in this league.'
+      : `Fan loyalty and voting alignment from ${primaryLabel.toLowerCase()}.`;
 
   return (
     <section className="stack-md" aria-label={title}>
@@ -46,7 +50,7 @@ export function RelationshipsPanel({
         <div>
           <h3 style={{ margin: 0, fontSize: '1.12rem', fontWeight: 800 }}>{title}</h3>
           <p style={{ margin: '2px 0 0', fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
-            {subtitle ?? `Fan loyalty and voting alignment across ${leaguesLabel}.`}
+            {subtitle ?? defaultSubtitle}
           </p>
         </div>
 
@@ -96,11 +100,11 @@ export function RelationshipsPanel({
                 </div>
               </div>
               <div style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>
-                Gave you <strong>+{active.biggestFan.points} pts</strong> ({active.biggestFan.avgPointsPerRound}/rd)
+                Gave you <strong>{signedPts(active.biggestFan.points)}</strong> ({oneDecimal(active.biggestFan.avgPointsPerRound)}/rd)
               </div>
               {active.biggestFanOf && (
                 <div style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
-                  You favored: <strong>{active.biggestFanOf.displayName}</strong> (+{active.biggestFanOf.points} pts)
+                  You favored: <strong>{active.biggestFanOf.displayName}</strong> ({signedPts(active.biggestFanOf.points)})
                 </div>
               )}
             </>
@@ -132,19 +136,18 @@ export function RelationshipsPanel({
                 </div>
               </div>
               <div style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>
-                Gave you{' '}
-                <strong>
-                  {active.greatestCritic.points > 0
-                    ? `+${active.greatestCritic.points}`
-                    : active.greatestCritic.points}{' '}
-                  net pts
-                </strong>{' '}
-                across {active.greatestCritic.roundsScored}{' '}
-                {active.greatestCritic.roundsScored === 1 ? 'round' : 'rounds'}
+                Gave you <strong>{signedPts(active.greatestCritic.points)} net</strong> across{' '}
+                {plural(active.greatestCritic.roundsScored, 'round')}
               </div>
+              {(active.greatestCritic.upvotes > 0 || active.greatestCritic.downvotes > 0) && (
+                <div style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
+                  {signedPts(active.greatestCritic.upvotes)} up ·{' '}
+                  {plural(active.greatestCritic.downvotes, 'downvote')}
+                </div>
+              )}
               {active.greatestCriticOf && (
                 <div style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
-                  Your toughest score: <strong>{active.greatestCriticOf.displayName}</strong> ({active.greatestCriticOf.points} pts)
+                  Your toughest score: <strong>{active.greatestCriticOf.displayName}</strong> ({signedPts(active.greatestCriticOf.points)})
                 </div>
               )}
             </>
@@ -176,7 +179,7 @@ export function RelationshipsPanel({
                 </div>
               </div>
               <div style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>
-                <strong>{active.topAlly.similarityPct}% taste match</strong> across {active.topAlly.sharedTracks} tracks
+                <strong>{active.topAlly.similarityPct}% taste match</strong> across {plural(active.topAlly.sharedTracks, 'track')}
               </div>
               {active.allies.length > 1 && (
                 <div style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
@@ -212,7 +215,7 @@ export function RelationshipsPanel({
                 </div>
               </div>
               <div style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>
-                <strong>{active.topEnemy.similarityPct}% alignment</strong> across {active.topEnemy.sharedTracks} tracks
+                <strong>{active.topEnemy.similarityPct}% alignment</strong> across {plural(active.topEnemy.sharedTracks, 'track')}
               </div>
               {active.enemies.length > 1 && (
                 <div style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>

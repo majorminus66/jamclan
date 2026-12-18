@@ -93,7 +93,8 @@
 .hero-stage {
   position: relative;
   margin: 22px 0 42px;
-  padding: 44px 36px 52px;
+  /* Extra top room so the shell logo (and its drop-shadow) is never clipped by overflow:hidden. */
+  padding: 64px 36px 52px;
   border-radius: 36px;
   overflow: hidden;
   isolation: isolate;
@@ -167,9 +168,11 @@
 }
 
 .hero-logo {
+  display: block;
   width: clamp(88px, 15vw, 132px);
   height: clamp(88px, 15vw, 132px);
-  margin: 0 auto 14px;
+  margin: 4px auto 14px;
+  overflow: visible;
   object-fit: contain;
   pointer-events: none;
   user-select: none;
@@ -532,6 +535,52 @@
 
 .phase-DRAFT .phase-dot {
   background: var(--ink-muted);
+}
+
+.phase-COMPLETE {
+  color: #8a5a00;
+  background: linear-gradient(135deg, rgba(255, 214, 120, 0.42), rgba(255, 186, 92, 0.28));
+  box-shadow: inset 0 0 0 1px rgba(196, 140, 30, 0.35);
+}
+
+/* High-visibility "your vote is pending" indicator for league & round cards. */
+.action-needed-pill {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, #ff5f8f 0%, #a05cf5 100%);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  box-shadow: 0 6px 16px rgba(160, 92, 245, 0.32);
+  animation: actionNeededPulse 2.4s ease-in-out infinite;
+}
+
+.action-needed-pill svg {
+  flex-shrink: 0;
+}
+
+@keyframes actionNeededPulse {
+  0%, 100% { box-shadow: 0 6px 16px rgba(160, 92, 245, 0.32); }
+  50% { box-shadow: 0 6px 22px rgba(255, 95, 143, 0.55); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action-needed-pill { animation: none; }
+}
+
+.status-done-pill {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #1c7a45;
 }
 
 .progress-well {
@@ -1222,15 +1271,19 @@
 }
 
 /* ---------- Toast & Banners ---------- */
+/* Bottom-center so toasts never cover header controls (invite code, submission pill, profile menu). */
 .toast-container {
   position: fixed;
-  top: 86px;
-  right: 24px;
+  left: 50%;
+  bottom: max(24px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
   z-index: 100;
   display: flex;
-  flex-direction: column;
+  flex-direction: column-reverse;
+  align-items: stretch;
   gap: 10px;
-  max-width: 360px;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 32px));
 }
 
 .toast-pill {
@@ -1804,7 +1857,7 @@
   }
 
   .hero-stage {
-    padding: 34px 20px 38px;
+    padding: 52px 20px 38px;
     border-radius: 28px;
   }
 
@@ -1840,7 +1893,9 @@
   .toast-container {
     left: 16px;
     right: 16px;
-    top: 78px;
+    bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    transform: none;
+    width: auto;
     max-width: none;
   }
 }

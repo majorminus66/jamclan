@@ -1,4 +1,4 @@
-import { ArrowRight, Clock, Crown } from 'lucide-react';
+import { AlertCircle, ArrowRight, CheckCircle2, Clock, Crown, Trophy } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { deadlineModeLabel, formatDeadline, formatTimeRemaining, phaseLabel } from '../lib/format';
 import type { LeagueListItem } from '../lib/types';
@@ -10,6 +10,8 @@ interface LeagueCardProps {
 
 export function LeagueCard({ league }: LeagueCardProps) {
   const active = league.activeRound;
+  const isCompleted = Boolean(league.isCompleted);
+  const voteNeeded = !isCompleted && active?.status === 'VOTING' && !active.userHasVoted;
   const totalMembers = Math.max(1, league.memberCount);
 
   let progressDone = 0;
@@ -27,8 +29,8 @@ export function LeagueCard({ league }: LeagueCardProps) {
       ctaLabel = active.userHasVoted ? 'View ballot' : 'Cast ballot';
     } else if (active.status === 'RESULTS') {
       progressDone = totalMembers;
-      progressLabel = 'Round complete';
-      ctaLabel = 'View results';
+      progressLabel = isCompleted ? 'Season complete' : 'Round complete';
+      ctaLabel = isCompleted ? 'View final standings' : 'View results';
     } else {
       progressLabel = active.opensAt
         ? `Opens ${formatDeadline(active.opensAt)}`
@@ -74,10 +76,17 @@ export function LeagueCard({ league }: LeagueCardProps) {
           {league.description && <p className="league-card-desc">{league.description}</p>}
         </div>
 
-        <span className={`phase-pill phase-${active?.status ?? 'DRAFT'}`}>
-          <span className="phase-dot" />
-          {active ? phaseLabel(active.status) : 'New'}
-        </span>
+        {isCompleted ? (
+          <span className="phase-pill phase-COMPLETE">
+            <Trophy size={13} />
+            Season Complete
+          </span>
+        ) : (
+          <span className={`phase-pill phase-${active?.status ?? 'DRAFT'}`}>
+            <span className="phase-dot" />
+            {active ? phaseLabel(active.status) : 'New'}
+          </span>
+        )}
       </div>
 
       <div className="neu-inset league-round-box">
@@ -91,6 +100,18 @@ export function LeagueCard({ league }: LeagueCardProps) {
               </span>
             </div>
             <p className="league-round-prompt">{active.prompt}</p>
+            {voteNeeded && (
+              <span className="action-needed-pill" role="status">
+                <AlertCircle size={14} />
+                Action needed: Vote
+              </span>
+            )}
+            {!isCompleted && active.status === 'VOTING' && active.userHasVoted && (
+              <span className="status-done-pill">
+                <CheckCircle2 size={14} />
+                You voted
+              </span>
+            )}
             <div className="progress-well" aria-hidden="true">
               <div className="progress-fill" style={{ width: `${pct}%` }} />
             </div>

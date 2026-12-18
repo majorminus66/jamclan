@@ -93,3 +93,19 @@ export function phaseLabel(status: RoundStatus): string {
       return 'Results';
   }
 }
+
+/** "1 song", "2 songs" — simple English pluralization for counts in UI copy. */
+export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
+  return `${count} ${Math.abs(count) === 1 ? singular : pluralForm}`;
+}
+
+/** Signed points label: "+4 pts", "-1 pt", "0 pts". */
+export function signedPts(points: number): string {
+  const sign = points > 0 ? '+' : '';
+  return `${sign}${points} ${Math.abs(points) === 1 ? 'pt' : 'pts'}`;
+}
+
+/** Always one decimal place, e.g. 9 -> "9.0", 13.333 -> "13.3". */
+export function oneDecimal(value: number): string {
+  return (Number.isFinite(value) ? value : 0).toFixed(1);
+}

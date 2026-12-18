@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   Check,
   Clock,
   Copy,
+  Crown,
   LogOut,
   MoreVertical,
   Plus,
@@ -31,6 +33,7 @@ import {
   formatDurationWindow,
   formatTimeRemaining,
   phaseLabel,
+  plural,
 } from '../lib/format';
 import type { LeagueDetailPayload } from '../lib/types';
 
@@ -315,6 +318,11 @@ export function LeaguePage() {
     .filter((r) => r.status === 'DRAFT' && r.id !== currentRound?.id)
     .sort((a, b) => a.roundNumber - b.roundNumber);
   const seasonChampion = leaderboard.standings[0] ?? null;
+  const hostMember =
+    members.find((m) => m.userId === league.hostUserId) ??
+    members.find((m) => m.role === 'host') ??
+    null;
+  const currentVoteNeeded = currentRound?.status === 'VOTING' && !currentRound.userHasVoted;
 
   return (
     <main className="page-container" style={{ paddingTop: 22 }}>
@@ -427,10 +435,13 @@ export function LeaguePage() {
 
           <div className="row-gap">
             <span className="phase-pill">
-              {league.rules.songsPerRound} song · +{league.rules.pointsPerRound} pts (max{' '}
+              {league.rules.songsPerRound} {league.rules.songsPerRound === 1 ? 'song' : 'songs'} · +
+              {league.rules.pointsPerRound} {league.rules.pointsPerRound === 1 ? 'pt' : 'pts'} (max{' '}
               {league.rules.maxPointsPerSong})
               {league.rules.downvotesPerRound > 0
-                ? ` · -${league.rules.downvotesPerRound} down (max -${league.rules.maxDownvotesPerSong})`
+                ? ` · ${league.rules.downvotesPerRound} ${
+                    league.rules.downvotesPerRound === 1 ? 'downvote' : 'downvotes'
+                  } (max -${league.rules.maxDownvotesPerSong}/song)`
                 : ''}
             </span>
             <span className="phase-pill">
@@ -516,7 +527,7 @@ export function LeaguePage() {
                       <h2 style={{ margin: 0, fontSize: '1.22rem', fontWeight: 800 }}>
                         Season Complete
                         {seasonChampion && seasonChampion.totalPoints > 0
-                          ? ` — ${seasonChampion.displayName} wins (${seasonChampion.totalPoints} pts)`
+                          ? ` — ${seasonChampion.displayName} wins (${plural(seasonChampion.totalPoints, 'pt')})`
                           : ''}
                       </h2>
                       <p style={{ margin: '2px 0 0', fontSize: '0.86rem', color: 'var(--ink-secondary)' }}>
@@ -582,18 +593,25 @@ export function LeaguePage() {
                     </span>
 
                     <div className="row-gap">
-                      {currentRound.userHasSubmitted && (
+                      {currentRound.status === 'SUBMITTING' && currentRound.userHasSubmitted && (
                         <span className="phase-pill phase-RESULTS">
                           <Check size={13} />
                           Pick Saved
                         </span>
                       )}
-                      {currentRound.userHasVoted && (
-                        <span className="phase-pill phase-RESULTS">
-                          <Check size={13} />
-                          Voted
+                      {currentVoteNeeded && (
+                        <span className="action-needed-pill" role="status">
+                          <AlertCircle size={14} />
+                          Action needed: Vote
                         </span>
                       )}
+                      {(currentRound.status === 'VOTING' || currentRound.status === 'RESULTS') &&
+                        currentRound.userHasVoted && (
+                          <span className="phase-pill phase-RESULTS">
+                            <Check size={13} />
+                            Voted
+                          </span>
+                        )}
                     </div>
                   </div>
                 </div>
@@ -606,7 +624,9 @@ export function LeaguePage() {
                         ? `Submit by ${formatDeadline(currentRound.submissionDeadline)} (${formatTimeRemaining(currentRound.submissionDeadline)})`
                         : currentRound.votingDeadline && currentRound.status === 'VOTING'
                           ? `Vote by ${formatDeadline(currentRound.votingDeadline)} (${formatTimeRemaining(currentRound.votingDeadline)})`
-                          : 'Open the round workspace to submit, listen, or vote'}
+                          : currentRound.status === 'RESULTS'
+                            ? 'Voting is closed — open the round to see full results and comments'
+                            : 'Open the round workspace to submit, listen, or vote'}
                   </span>
 
                   <Link
@@ -614,7 +634,11 @@ export function LeaguePage() {
                     id="open-current-round-btn"
                     className="btn btn-primary"
                   >
-                    Open Round {currentRound.roundNumber}
+                    {currentVoteNeeded
+                      ? 'Vote Now'
+                      : currentRound.status === 'RESULTS'
+                        ? 'View Results'
+                        : `Open Round ${currentRound.roundNumber}`}
                     <ArrowRight size={16} />
                   </Link>
                 </div>
@@ -709,10 +733,24 @@ export function LeaguePage() {
                 >
                   <div className="row-between">
                     <span className="league-round-meta">Round {r.roundNumber}</span>
-                    <span className={`phase-pill phase-${r.status}`}>
-                      <span className="phase-dot" />
-                      {phaseLabel(r.status)}
-                    </span>
+                    <div className="row-gap" style={{ gap: 8 }}>
+                      {r.status === 'VOTING' && !r.userHasVoted && (
+                        <span className="action-needed-pill" role="status">
+                          <AlertCircle size={14} />
+                          Vote needed
+                        </span>
+                      )}
+                      {r.status === 'VOTING' && r.userHasVoted && (
+                        <span className="phase-pill phase-RESULTS">
+                          <Check size={13} />
+                          Voted
+                        </span>
+                      )}
+                      <span className={`phase-pill phase-${r.status}`}>
+                        <span className="phase-dot" />
+                        {phaseLabel(r.status)}
+                      </span>
+                    </div>
                   </div>
                   <div className="row-between">
                     <div>
@@ -790,14 +828,33 @@ export function LeaguePage() {
               </form>
             ) : (
               <div className="neu-card">
-                <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800 }}>
-                  League Rules & Pacing
-                </h3>
+                <div className="row-between">
+                  <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800 }}>
+                    League Rules & Pacing
+                  </h3>
+                  {hostMember && (
+                    <span className="row-gap" style={{ gap: 8, fontSize: '0.88rem', fontWeight: 600, color: 'var(--ink-secondary)' }}>
+                      <Crown size={15} aria-hidden="true" />
+                      Hosted by
+                      <AvatarChip
+                        name={hostMember.displayName}
+                        avatarHue={hostMember.avatarHue}
+                        avatarUrl={hostMember.avatarUrl}
+                        title={`${hostMember.displayName} (@${hostMember.username})`}
+                      />
+                      <strong style={{ color: 'var(--ink-primary)' }}>{hostMember.displayName}</strong>
+                    </span>
+                  )}
+                </div>
                 <p style={{ margin: '6px 0 0', color: 'var(--ink-secondary)' }}>
-                  {league.rules.songsPerRound} song(s) per round · {league.rules.pointsPerRound}{' '}
-                  upvote pts per voter (max {league.rules.maxPointsPerSong} per track) ·{' '}
+                  {league.rules.songsPerRound} {league.rules.songsPerRound === 1 ? 'song' : 'songs'} per
+                  round · {league.rules.pointsPerRound} upvote{' '}
+                  {league.rules.pointsPerRound === 1 ? 'pt' : 'pts'} per voter (max{' '}
+                  {league.rules.maxPointsPerSong} per song) ·{' '}
                   {league.rules.downvotesPerRound > 0
-                    ? `${league.rules.downvotesPerRound} downvote pts (max -${league.rules.maxDownvotesPerSong} per song, ${
+                    ? `${league.rules.downvotesPerRound} downvote ${
+                        league.rules.downvotesPerRound === 1 ? 'pt' : 'pts'
+                      } (max -${league.rules.maxDownvotesPerSong} per song, ${
                         league.rules.requireAllDownvotes ? 'required' : 'optional'
                       })`
                     : 'No downvotes'}

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ExternalLink, Play, Sparkles, Trophy } from 'lucide-react';
+import { plural } from '../lib/format';
 import type { RankedSubmissionResult } from '../lib/types';
 import { AlbumArt } from './AlbumArt';
 import { AvatarChip } from './AvatarChip';
@@ -13,7 +14,7 @@ interface ResultsRevealProps {
 
 function tieReasonText(item: RankedSubmissionResult): string | null {
   if (item.tieBreakerReason === 'more_voters') {
-    return `Tiebreaker · ${item.voterCount} voters`;
+    return `Tiebreaker · ${plural(item.voterCount, 'upvoter')}`;
   }
   if (item.tieBreakerReason === 'highest_single_vote') {
     return `Tiebreaker · +${item.highestSingleVote} top vote`;
@@ -137,13 +138,11 @@ export function ResultsReveal({
                 <div className="result-card-actions">
                   <div className="result-score-block">
                     <div className="result-score-total tabular-nums">
-                      {item.totalPoints} pts
+                      {plural(item.totalPoints, 'pt')}
                     </div>
                     <div className="result-score-sub">
-                      {item.voterCount} voter{item.voterCount === 1 ? '' : 's'}
-                      {item.downvotes > 0
-                        ? ` · ${item.downvotes} downvote${item.downvotes === 1 ? '' : 's'}`
-                        : ''}
+                      {plural(item.voterCount, 'upvoter')}
+                      {item.downvotes > 0 ? ` · ${plural(item.downvotes, 'downvote')}` : ''}
                     </div>
                   </div>
 

@@ -221,7 +221,7 @@ export function HomePage() {
                     onClick={() => openJoinModal('any')}
                   >
                     <Ticket size={16} />
-                    Join with Code
+                    Join with Invite Code
                   </button>
                 </div>
               </div>

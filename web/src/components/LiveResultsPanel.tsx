@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ExternalLink, Eye, Play, Sparkles } from 'lucide-react';
+import { plural } from '../lib/format';
 import type { LiveSubmissionResult } from '../lib/types';
 import { AlbumArt } from './AlbumArt';
 import { SpotifyEmbed } from './SpotifyEmbed';
@@ -14,7 +15,7 @@ interface LiveResultsPanelProps {
 
 function tieLabel(item: LiveSubmissionResult): string | null {
   if (item.tieBreakerReason === 'more_voters') {
-    return `Won tiebreaker · ${item.voterCount} voters`;
+    return `Won tiebreaker · ${plural(item.voterCount, 'upvoter')}`;
   }
   if (item.tieBreakerReason === 'highest_single_vote') {
     return `Won tiebreaker · +${item.highestSingleVote} top vote`;
@@ -135,11 +136,11 @@ export function LiveResultsPanel({
                 <div className="result-card-actions">
                   <div className="result-score-block">
                     <div className="result-score-total tabular-nums">
-                      {item.totalPoints} pts
+                      {plural(item.totalPoints, 'pt')}
                     </div>
                     <div className="result-score-sub">
-                      {item.voterCount} voter{item.voterCount === 1 ? '' : 's'}
-                      {item.downvotes > 0 ? ` · -${item.downvotes} down` : ''}
+                      {plural(item.voterCount, 'upvoter')}
+                      {item.downvotes > 0 ? ` · ${plural(item.downvotes, 'downvote')}` : ''}
                       {item.myPoints !== null && item.myPoints !== 0
                         ? ` · you: ${item.myPoints > 0 ? `+${item.myPoints}` : item.myPoints}`
                         : ''}
