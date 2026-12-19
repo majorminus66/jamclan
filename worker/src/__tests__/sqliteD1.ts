@@ -17,7 +17,7 @@ class MockD1PreparedStatement {
 
   constructor(
     private db: DatabaseSync,
-    private sql: string
+    readonly sql: string
   ) {}
 
   bind(...values: unknown[]) {
@@ -97,7 +97,11 @@ export function createSqliteD1(): D1Database {
       sqlite.exec('BEGIN;');
       try {
         for (const stmt of statements) {
-          results.push((await stmt.run()) as D1Result<T>);
+          // Like real D1, a batched SELECT returns its rows.
+          const isRead = /^\s*(SELECT|WITH)\b/i.test(
+            (stmt as unknown as { sql: string }).sql
+          );
+          results.push((await (isRead ? stmt.all() : stmt.run())) as D1Result<T>);
         }
         sqlite.exec('COMMIT;');
       } catch (err) {

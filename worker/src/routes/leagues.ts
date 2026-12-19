@@ -78,6 +78,52 @@ export function serializeLeague(
   };
 }
 
+interface RoundParticipation {
+  subUsers: Set<string>;
+  voteUsers: Set<string>;
+}
+
+const EMPTY_PARTICIPATION: RoundParticipation = { subUsers: new Set(), voteUsers: new Set() };
+
+/**
+ * Who has submitted / voted in each round, limited to current league members.
+ * Two queries for any number of rounds (leagues cap at 25 rounds, well under D1's
+ * bound-parameter limit) instead of two queries per round.
+ */
+async function loadRoundParticipation(
+  db: D1Database,
+  roundIds: string[],
+  memberIds: Set<string>
+): Promise<Map<string, RoundParticipation>> {
+  const byRound = new Map<string, RoundParticipation>();
+  if (roundIds.length === 0) return byRound;
+  for (const id of roundIds) {
+    byRound.set(id, { subUsers: new Set(), voteUsers: new Set() });
+  }
+
+  const placeholders = roundIds.map(() => '?').join(',');
+  const [subsRes, votesRes] = await db.batch<{ round_id: string; user_id: string }>([
+    db
+      .prepare(
+        `SELECT DISTINCT round_id, user_id FROM submissions WHERE round_id IN (${placeholders})`
+      )
+      .bind(...roundIds),
+    db
+      .prepare(
+        `SELECT round_id, voter_user_id AS user_id FROM vote_receipts WHERE round_id IN (${placeholders})`
+      )
+      .bind(...roundIds),
+  ]);
+
+  for (const row of subsRes.results ?? []) {
+    if (memberIds.has(row.user_id)) byRound.get(row.round_id)?.subUsers.add(row.user_id);
+  }
+  for (const row of votesRes.results ?? []) {
+    if (memberIds.has(row.user_id)) byRound.get(row.round_id)?.voteUsers.add(row.user_id);
+  }
+  return byRound;
+}
+
 leagues.get('/', async (c) => {
   const user = getAuthUser(c);
 
@@ -137,26 +183,14 @@ leagues.get('/', async (c) => {
 
       let activeRound = null;
       if (activeRoundRow) {
-        const subUsersRes = await c.env.DB.prepare(
-          'SELECT DISTINCT user_id FROM submissions WHERE round_id = ?'
-        )
-          .bind(activeRoundRow.id)
-          .all<{ user_id: string }>();
         const memberIds = new Set(members.map((m) => m.user_id));
-        const subUsers = new Set(
-          (subUsersRes.results ?? []).map((s) => s.user_id).filter((id) => memberIds.has(id))
+        const participation = await loadRoundParticipation(
+          c.env.DB,
+          [activeRoundRow.id],
+          memberIds
         );
-
-        const voteUsersRes = await c.env.DB.prepare(
-          'SELECT voter_user_id FROM vote_receipts WHERE round_id = ?'
-        )
-          .bind(activeRoundRow.id)
-          .all<{ voter_user_id: string }>();
-        const voteUsers = new Set(
-          (voteUsersRes.results ?? [])
-            .map((v) => v.voter_user_id)
-            .filter((id) => memberIds.has(id))
-        );
+        const { subUsers, voteUsers } =
+          participation.get(activeRoundRow.id) ?? EMPTY_PARTICIPATION;
 
         activeRound = {
           id: activeRoundRow.id,
@@ -490,47 +524,33 @@ leagues.get('/:id', async (c) => {
   const rounds = roundsAsc.reverse();
 
   const memberIds = new Set(members.map((m) => m.user_id));
-  const roundSummaries = await Promise.all(
-    rounds.map(async (r) => {
-      const subRes = await c.env.DB.prepare(
-        'SELECT DISTINCT user_id FROM submissions WHERE round_id = ?'
-      )
-        .bind(r.id)
-        .all<{ user_id: string }>();
-      const subUsers = new Set(
-        (subRes.results ?? []).map((s) => s.user_id).filter((id) => memberIds.has(id))
-      );
-
-      const voteRes = await c.env.DB.prepare(
-        'SELECT voter_user_id FROM vote_receipts WHERE round_id = ?'
-      )
-        .bind(r.id)
-        .all<{ voter_user_id: string }>();
-      const voteUsers = new Set(
-        (voteRes.results ?? []).map((v) => v.voter_user_id).filter((id) => memberIds.has(id))
-      );
-
-      return {
-        id: r.id,
-        leagueId: r.league_id,
-        roundNumber: r.round_number,
-        prompt: r.prompt,
-        description: r.description,
-        status: r.status,
-        opensAt: r.opens_at ?? null,
-        submissionDeadline: r.submission_deadline,
-        votingDeadline: r.voting_deadline,
-        spotifyPlaylistId: r.spotify_playlist_id,
-        spotifyPlaylistUrl: r.spotify_playlist_url,
-        createdAt: r.created_at,
-        updatedAt: r.updated_at,
-        submittedCount: subUsers.size,
-        votedCount: voteUsers.size,
-        userHasSubmitted: subUsers.has(user.id),
-        userHasVoted: voteUsers.has(user.id),
-      };
-    })
+  const participation = await loadRoundParticipation(
+    c.env.DB,
+    rounds.map((r) => r.id),
+    memberIds
   );
+  const roundSummaries = rounds.map((r) => {
+    const { subUsers, voteUsers } = participation.get(r.id) ?? EMPTY_PARTICIPATION;
+    return {
+      id: r.id,
+      leagueId: r.league_id,
+      roundNumber: r.round_number,
+      prompt: r.prompt,
+      description: r.description,
+      status: r.status,
+      opensAt: r.opens_at ?? null,
+      submissionDeadline: r.submission_deadline,
+      votingDeadline: r.voting_deadline,
+      spotifyPlaylistId: r.spotify_playlist_id,
+      spotifyPlaylistUrl: r.spotify_playlist_url,
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+      submittedCount: subUsers.size,
+      votedCount: voteUsers.size,
+      userHasSubmitted: subUsers.has(user.id),
+      userHasVoted: voteUsers.has(user.id),
+    };
+  });
 
   const isCompleted = rounds.length > 0 && rounds.every((r) => r.status === 'RESULTS');
   let refreshedLeague = league;
