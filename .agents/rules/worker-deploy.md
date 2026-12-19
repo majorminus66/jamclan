@@ -10,7 +10,7 @@ Every backend change under `worker/` MUST stay synchronized with the live `jamcl
 ## 1. Local Verification Before Push
 From `worker/`:
 - Run `npm ci` (never `npm install` when lockfile hasn't changed), `npm run typecheck`, `npm test`, and `npx wrangler deploy --dry-run`.
-- If you added a SQL migration under `worker/migrations/`, ensure `worker/src/__tests__/sqliteD1.ts` loads it and tests pass.
+- If you added a SQL migration under `worker/migrations/`, run `npm test` (the test DB in `worker/src/__tests__/sqliteD1.ts` loads every migration file automatically).
 
 ## 2. Automatic Deployment via GitHub Actions
 - `.github/workflows/deploy-worker.yml` runs on pushes to `main` touching `worker/**` (and via `workflow_dispatch`): it verifies typecheck/tests/dry-run, applies pending remote D1 migrations (`npx wrangler d1 migrations apply jamclan-db --remote -y`), deploys `jamclan-api` (`npx wrangler deploy`), and verifies `/api/health`.
