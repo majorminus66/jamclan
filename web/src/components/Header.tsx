@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { LogOut, User, UserCheck } from 'lucide-react';
+import { KeyRound, LogOut, User, UserCheck } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import clamLogo from '../assets/clam-logo.webp';
 import { useAuth } from '../context/AuthContext';
 import { AvatarChip } from './AvatarChip';
 
 export function Header() {
-  const { user, openAuthModal, logout } = useAuth();
+  const { user, openAuthModal, openAccountModal, logout } = useAuth();
   const location = useLocation();
   const inClans = location.pathname.startsWith('/clans') || location.pathname.startsWith('/clan/');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -114,6 +114,19 @@ export function Header() {
                     </div>
                   </div>
                   <div className="profile-menu-divider" role="separator" />
+                  <button
+                    type="button"
+                    id="nav-account-btn"
+                    role="menuitem"
+                    className="btn btn-neu btn-sm profile-menu-logout"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      openAccountModal();
+                    }}
+                  >
+                    <KeyRound size={15} aria-hidden="true" />
+                    Sign-in &amp; recovery
+                  </button>
                   <button
                     type="button"
                     id="nav-logout-btn"

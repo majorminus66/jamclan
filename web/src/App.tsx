@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AccountModal } from './components/AccountModal';
 import { AuthModal } from './components/AuthModal';
 import { Header } from './components/Header';
 import { AuthProvider } from './context/AuthContext';
@@ -33,6 +34,7 @@ export function App() {
               </Routes>
             </Suspense>
             <AuthModal />
+            <AccountModal />
           </div>
         </HashRouter>
       </AuthProvider>

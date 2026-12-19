@@ -33,6 +33,11 @@ export function AuthModal() {
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
   const [lockedUsername, setLockedUsername] = useState('');
   const googleSlotRef = useRef<HTMLDivElement | null>(null);
+  // Read by the Google callback, which is registered once per modal open.
+  const usernameRef = useRef('');
+  const modeRef = useRef<'login' | 'register'>('login');
+  usernameRef.current = username;
+  modeRef.current = mode;
 
   const resetForm = (nextMode: 'login' | 'register') => {
     setMode(nextMode);
@@ -67,8 +72,13 @@ export function AuthModal() {
         setError('');
         setBusy(true);
         try {
-          await loginWithGoogle(credential);
-          showToast('Signed in with Google!', 'success');
+          // A username typed on the Sign In tab makes this a recovery of that account.
+          const typed = modeRef.current === 'login' ? usernameRef.current.trim() : '';
+          const { recovered } = await loginWithGoogle(credential, typed || undefined);
+          showToast(
+            recovered ? 'You’re back in! Set a new PIN below.' : 'Signed in with Google!',
+            'success'
+          );
         } catch (err) {
           setError(err instanceof Error ? err.message : 'Google Sign-In failed.');
         } finally {
@@ -323,8 +333,9 @@ export function AuthModal() {
             <div className="info-banner" style={{ fontSize: '0.84rem' }}>
               {googleClientId ? (
                 <>
-                  <strong>Having trouble with your PIN?</strong> Try{' '}
-                  <strong>Continue with Google</strong> above instead. No PIN needed.
+                  <strong>Forgot your PIN?</strong> Keep your username above and tap{' '}
+                  <strong>Continue with Google</strong>. This works if you linked Google to your
+                  account from the profile menu.
                 </>
               ) : (
                 <>

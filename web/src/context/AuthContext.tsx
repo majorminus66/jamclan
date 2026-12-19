@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -22,6 +23,8 @@ import { useToast } from './ToastContext';
 
 export type AuthModalMode = 'login' | 'register';
 
+const GOOGLE_REAUTH_WINDOW_MS = 9 * 60 * 1000;
+
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
@@ -35,7 +38,22 @@ interface AuthContextValue {
   /** Opens the auth modal on the given tab (defaults to "Sign In"). Safe as an onClick handler. */
   openAuthModal: (mode?: AuthModalMode | unknown) => void;
   closeAuthModal: () => void;
-  loginWithGoogle: (credential: string) => Promise<void>;
+  /**
+   * Signs in with a Google ID token. With `username`, recovers that account (Google must
+   * already be linked to it) and opens account settings so a new PIN can be set.
+   */
+  loginWithGoogle: (credential: string, username?: string) => Promise<{ recovered: boolean }>;
+  accountModalOpen: boolean;
+  /** Increments on every open, so the modal can start from a clean form each time. */
+  accountModalSession: number;
+  openAccountModal: () => void;
+  closeAccountModal: () => void;
+  /**
+   * The latest Google ID token from this tab, while it is fresh enough for the Worker to accept
+   * as proof for a PIN reset. Kept in memory only.
+   */
+  getFreshGoogleCredential: () => string | null;
+  rememberGoogleCredential: (credential: string) => void;
   login: (username: string, password: string) => Promise<void>;
   register: (username: string, displayName: string, password: string) => Promise<void>;
   logout: () => void;
@@ -55,6 +73,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('login');
   const [authModalSession, setAuthModalSession] = useState(0);
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [accountModalSession, setAccountModalSession] = useState(0);
+  const googleReauthRef = useRef<{ credential: string; at: number } | null>(null);
 
   // Stable identities so effects that depend on these don't re-run on every render.
   const openAuthModal = useCallback((mode?: AuthModalMode | unknown) => {
@@ -64,6 +85,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
   const closeAuthModal = useCallback(() => {
     setAuthModalOpen(false);
+  }, []);
+  const openAccountModal = useCallback(() => {
+    setAccountModalSession((n) => n + 1);
+    setAccountModalOpen(true);
+  }, []);
+  const closeAccountModal = useCallback(() => {
+    setAccountModalOpen(false);
+  }, []);
+  const rememberGoogleCredential = useCallback((credential: string) => {
+    googleReauthRef.current = { credential, at: Date.now() };
+  }, []);
+  const getFreshGoogleCredential = useCallback(() => {
+    const entry = googleReauthRef.current;
+    // The Worker accepts Google proof up to 10 minutes old; leave a minute of slack.
+    if (!entry || Date.now() - entry.at > GOOGLE_REAUTH_WINDOW_MS) return null;
+    return entry.credential;
   }, []);
   const { showToast } = useToast();
 
@@ -119,12 +156,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [showToast]);
 
-  const loginWithGoogle = useCallback(async (credential: string) => {
-    const res = await api.loginWithGoogle(credential);
-    setAuthToken(res.token);
-    setUser(res.user);
-    setAuthModalOpen(false);
-  }, []);
+  const loginWithGoogle = useCallback(
+    async (credential: string, username?: string) => {
+      const res = await api.loginWithGoogle(credential, username);
+      setAuthToken(res.token);
+      setUser(res.user);
+      rememberGoogleCredential(credential);
+      setAuthModalOpen(false);
+      const recovered = Boolean(res.recovered);
+      if (recovered) openAccountModal();
+      return { recovered };
+    },
+    [openAccountModal, rememberGoogleCredential]
+  );
 
   const login = useCallback(async (username: string, password: string) => {
     const res = await api.login({ username, password });
@@ -150,6 +194,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAuthModalOpen(false);
     setAuthModalMode('login');
     setAuthModalSession((n) => n + 1);
+    setAccountModalOpen(false);
+    googleReauthRef.current = null;
     disableGoogleAutoSelect();
   }, []);
 
@@ -176,6 +222,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       openAuthModal,
       closeAuthModal,
       loginWithGoogle,
+      accountModalOpen,
+      accountModalSession,
+      openAccountModal,
+      closeAccountModal,
+      getFreshGoogleCredential,
+      rememberGoogleCredential,
       login,
       register,
       logout,
@@ -193,6 +245,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       openAuthModal,
       closeAuthModal,
       loginWithGoogle,
+      accountModalOpen,
+      accountModalSession,
+      openAccountModal,
+      closeAccountModal,
+      getFreshGoogleCredential,
+      rememberGoogleCredential,
       login,
       register,
       logout,
