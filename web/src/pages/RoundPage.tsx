@@ -6,6 +6,7 @@ import { LiveResultsPanel } from '../components/LiveResultsPanel';
 import { ResultsReveal } from '../components/ResultsReveal';
 import { TrackPicker } from '../components/TrackPicker';
 import { VotingBallot } from '../components/VotingBallot';
+import { PageError, PageLoading, SignInGate } from '../components/PageStates';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
@@ -31,7 +32,7 @@ function toIsoOrNull(localDateTime: string): string | null {
 
 export function RoundPage() {
   const { leagueId = '', roundId = '' } = useParams();
-  const { user, loading: authLoading, spotifySession, connectSpotify, openAuthModal } = useAuth();
+  const { user, loading: authLoading, spotifySession, connectSpotify } = useAuth();
   const { showToast } = useToast();
 
   const [data, setData] = useState<RoundWorkspacePayload | null>(null);
@@ -50,6 +51,7 @@ export function RoundPage() {
   // Monotonic request id: only the newest response may update state, so a slow,
   // older request can never overwrite fresher counts.
   const loadSeq = useRef(0);
+  const hasVotedRef = useRef(false);
 
   const loadRound = useCallback(
     async (options: { silent?: boolean } = {}) => {
@@ -65,12 +67,11 @@ export function RoundPage() {
       try {
         const res = await api.getRound(roundId);
         if (seq !== loadSeq.current) return;
+        const justVoted = res.hasVoted && !hasVotedRef.current;
+        hasVotedRef.current = res.hasVoted;
         setData(res);
         setError('');
-        setEditOpensAt(toLocalDateTimeInput(res.round.opensAt));
-        setEditSubDeadline(toLocalDateTimeInput(res.round.submissionDeadline));
-        setEditVoteDeadline(toLocalDateTimeInput(res.round.votingDeadline));
-        if (!options.silent) {
+        if (!options.silent || justVoted) {
           setVotingTab(res.hasVoted && res.liveResults ? 'results' : 'ballot');
         }
       } catch (err) {
@@ -88,6 +89,8 @@ export function RoundPage() {
   useEffect(() => {
     // Drop any previous round's data so a different round never renders stale counts.
     setData(null);
+    setEditingDeadlines(false);
+    hasVotedRef.current = false;
     void loadRound();
   }, [loadRound]);
 
@@ -108,6 +111,41 @@ export function RoundPage() {
     };
   }, [loadRound]);
 
+  // Tick once a minute so countdowns stay current, and re-fetch as soon as the active
+  // deadline passes so the round moves to its next phase without a manual reload.
+  const [, setClockTick] = useState(0);
+  const phaseDeadline =
+    data?.round.status === 'SUBMITTING'
+      ? data.round.submissionDeadline
+      : data?.round.status === 'VOTING'
+        ? data.round.votingDeadline
+        : data?.round.status === 'DRAFT'
+          ? data.round.opensAt
+          : null;
+  useEffect(() => {
+    const interval = window.setInterval(() => setClockTick((n) => n + 1), 60_000);
+    let timeout: number | undefined;
+    const dueMs = phaseDeadline ? Date.parse(phaseDeadline) - Date.now() : NaN;
+    // setTimeout overflows past ~24.8 days; the minute tick covers anything that far out.
+    if (Number.isFinite(dueMs) && dueMs < 2_000_000_000) {
+      timeout = window.setTimeout(() => void loadRound({ silent: true }), Math.max(0, dueMs) + 2_000);
+    }
+    return () => {
+      window.clearInterval(interval);
+      if (timeout !== undefined) window.clearTimeout(timeout);
+    };
+  }, [phaseDeadline, loadRound]);
+
+  const openDeadlineEditor = () => {
+    if (!data) return;
+    if (!editingDeadlines) {
+      setEditOpensAt(toLocalDateTimeInput(data.round.opensAt));
+      setEditSubDeadline(toLocalDateTimeInput(data.round.submissionDeadline));
+      setEditVoteDeadline(toLocalDateTimeInput(data.round.votingDeadline));
+    }
+    setEditingDeadlines((v) => !v);
+  };
+
   const handleWorkspaceUpdated = useCallback(
     async (autoAdvancedTo?: RoundStatus | null, nextRoundOpenedId?: string | null) => {
       if (autoAdvancedTo === 'VOTING') {
@@ -120,7 +158,7 @@ export function RoundPage() {
           'success'
         );
       }
-      await loadRound();
+      await loadRound({ silent: true });
     },
     [loadRound, showToast]
   );
@@ -131,7 +169,7 @@ export function RoundPage() {
     try {
       await api.updateRound(data.round.id, { status });
       showToast(`Round moved to ${phaseLabel(status)}!`, 'success');
-      await loadRound();
+      await loadRound({ silent: true });
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not change round phase.', 'error');
     } finally {
@@ -153,7 +191,7 @@ export function RoundPage() {
       });
       showToast('Round schedule updated.', 'success');
       setEditingDeadlines(false);
-      await loadRound();
+      await loadRound({ silent: true });
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not update schedule.', 'error');
     } finally {
@@ -188,7 +226,7 @@ export function RoundPage() {
       });
 
       showToast('Spotify playlist generated & shared with your league!', 'success');
-      await loadRound();
+      await loadRound({ silent: true });
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : 'Could not create Spotify playlist.',
@@ -199,51 +237,22 @@ export function RoundPage() {
     }
   };
 
-  if (!user && authLoading) {
-    return (
-      <main className="page-container" style={{ paddingTop: 28 }}>
-        <div className="neu-card" style={{ padding: 32 }}>Loading round...</div>
-      </main>
-    );
-  }
-
+  if (!user && authLoading) return <PageLoading label="Loading round..." />;
   if (!user) {
     return (
-      <main className="page-container" style={{ paddingTop: 28 }}>
-        <div className="neu-card" style={{ padding: 36, textAlign: 'center', alignItems: 'center' }}>
-          <h1 style={{ margin: 0, fontSize: '1.6rem', fontWeight: 800 }}>Sign in to play this round</h1>
-          <button
-            type="button"
-            className="btn btn-primary"
-            style={{ marginTop: 14 }}
-            onClick={openAuthModal}
-          >
-            Sign In / Create Account
-          </button>
-        </div>
-      </main>
+      <SignInGate title="Sign in to play this round">
+        Sign in or create a quick player profile to submit songs and vote.
+      </SignInGate>
     );
   }
-
-  if (loading) {
-    return (
-      <main className="page-container" style={{ paddingTop: 28 }}>
-        <div className="neu-card" style={{ padding: 32 }}>Loading round...</div>
-      </main>
-    );
-  }
-
+  if (loading) return <PageLoading label="Loading round..." />;
   if (error || !data) {
     return (
-      <main className="page-container" style={{ paddingTop: 28 }}>
-        <div className="stack-md">
-          <Link to={`/league/${leagueId}`} className="btn btn-neu btn-sm" style={{ alignSelf: 'flex-start' }}>
-            <ArrowLeft size={15} />
-            Back to League
-          </Link>
-          <div className="error-banner">{error || 'Round not found.'}</div>
-        </div>
-      </main>
+      <PageError
+        message={error || 'Round not found.'}
+        backTo={`/league/${leagueId}`}
+        backLabel="Back to League"
+      />
     );
   }
 
@@ -322,6 +331,7 @@ export function RoundPage() {
 
           <div className="row-gap" style={{ gap: 8 }}>
             {memberStatus.map((m) => {
+              const tracking = round.status === 'SUBMITTING' || round.status === 'VOTING';
               const done = round.status === 'SUBMITTING' ? m.hasSubmitted : m.hasVoted;
               return (
                 <span
@@ -329,16 +339,18 @@ export function RoundPage() {
                   className="phase-pill"
                   style={{
                     padding: '5px 11px 5px 6px',
-                    color: done ? 'var(--ink-primary)' : 'var(--ink-muted)',
+                    color: !tracking || done ? 'var(--ink-primary)' : 'var(--ink-muted)',
                   }}
                   title={
-                    round.status === 'SUBMITTING'
-                      ? done
-                        ? 'Submitted'
-                        : 'Waiting on submission'
-                      : done
-                        ? 'Voted'
-                        : 'Waiting on vote'
+                    !tracking
+                      ? undefined
+                      : round.status === 'SUBMITTING'
+                        ? done
+                          ? 'Submitted'
+                          : 'Waiting on submission'
+                        : done
+                          ? 'Voted'
+                          : 'Waiting on vote'
                   }
                 >
                   <AvatarChip
@@ -350,7 +362,7 @@ export function RoundPage() {
                     noBorder
                   />
                   <span>{m.displayName}</span>
-                  {round.status !== 'DRAFT' && round.status !== 'RESULTS' && done && (
+                  {tracking && done && (
                     <Check size={13} color="#1db954" />
                   )}
                 </span>
@@ -372,7 +384,7 @@ export function RoundPage() {
                   type="button"
                   id="host-edit-deadlines-btn"
                   className="btn btn-neu btn-sm"
-                  onClick={() => setEditingDeadlines((v) => !v)}
+                  onClick={openDeadlineEditor}
                 >
                   <Clock size={14} />
                   {editingDeadlines ? 'Close Schedule' : 'Edit Deadlines'}

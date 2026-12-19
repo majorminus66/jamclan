@@ -7,3 +7,5 @@ worker/.dev.vars
 web/.env.local
 .DS_Store
 *.log
+*.tsbuildinfo
+.claude/settings.local.json

@@ -37,30 +37,52 @@ export function HomePage() {
   // so re-runs of the effect below (auth refresh, URL clean-up) never reset it.
   const handledJoinCode = useRef<string | null>(null);
 
-  const loadLeagues = useCallback(async () => {
-    if (!user) {
-      setLeagues([]);
-      setClans([]);
-      return;
-    }
-    setLoadingLeagues(true);
-    setError('');
-    try {
-      const [leagueRes, clanRes] = await Promise.all([
-        api.listLeagues(),
-        api.listClans().catch(() => ({ clans: [] as ClanListItem[] })),
-      ]);
-      setLeagues(leagueRes.leagues);
-      setClans(clanRes.clans);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load your leagues.');
-    } finally {
-      setLoadingLeagues(false);
-    }
-  }, [user]);
+  // Monotonic request id: only the newest response may update state.
+  const loadSeq = useRef(0);
+
+  const loadLeagues = useCallback(
+    async (options: { silent?: boolean } = {}) => {
+      const seq = ++loadSeq.current;
+      if (!user) {
+        setLeagues([]);
+        setClans([]);
+        setLoadingLeagues(false);
+        return;
+      }
+      if (!options.silent) {
+        setLoadingLeagues(true);
+        setError('');
+      }
+      try {
+        const [leagueRes, clanRes] = await Promise.all([
+          api.listLeagues(),
+          api.listClans().catch(() => ({ clans: [] as ClanListItem[] })),
+        ]);
+        if (seq !== loadSeq.current) return;
+        setLeagues(leagueRes.leagues);
+        setClans(clanRes.clans);
+        setError('');
+      } catch (err) {
+        if (seq !== loadSeq.current || options.silent) return;
+        setError(err instanceof Error ? err.message : 'Could not load your leagues.');
+      } finally {
+        if (seq === loadSeq.current) setLoadingLeagues(false);
+      }
+    },
+    [user]
+  );
 
   useEffect(() => {
     void loadLeagues();
+  }, [loadLeagues]);
+
+  // Refresh league cards (action-needed pills, counts) when the tab becomes visible again.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === 'visible') void loadLeagues({ silent: true });
+    };
+    document.addEventListener('visibilitychange', refresh);
+    return () => document.removeEventListener('visibilitychange', refresh);
   }, [loadLeagues]);
 
   useEffect(() => {

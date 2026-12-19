@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 
 interface ToastItem {
@@ -28,38 +28,31 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
+  const value = useMemo(() => ({ showToast }), [showToast]);
+
   return (
-    <ToastContext.Provider value={{ showToast }}>
+    <ToastContext.Provider value={value}>
       {children}
-      {toasts.length > 0 && (
-        <div className="toast-container" aria-live="polite">
-          {toasts.map((toast) => (
-            <div
-              key={toast.id}
-              className="toast-pill glass-panel-strong"
-              style={{
-                borderColor:
-                  toast.kind === 'error'
-                    ? 'rgba(209, 67, 91, 0.35)'
-                    : toast.kind === 'success'
-                      ? 'rgba(29, 185, 84, 0.35)'
-                      : undefined,
-              }}
+      {/* The live region stays mounted so screen readers announce the first toast too. */}
+      <div className="toast-container" aria-live="polite">
+        {toasts.map((toast) => (
+          <div
+            key={toast.id}
+            className={`toast-pill toast-${toast.kind} glass-panel-strong`}
+            role={toast.kind === 'error' ? 'alert' : undefined}
+          >
+            <span>{toast.message}</span>
+            <button
+              type="button"
+              className="icon-btn toast-dismiss"
+              onClick={() => dismiss(toast.id)}
+              aria-label="Dismiss notification"
             >
-              <span>{toast.message}</span>
-              <button
-                type="button"
-                className="icon-btn"
-                style={{ width: 26, height: 26 }}
-                onClick={() => dismiss(toast.id)}
-                aria-label="Dismiss notification"
-              >
-                <X size={14} />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
+              <X size={14} />
+            </button>
+          </div>
+        ))}
+      </div>
     </ToastContext.Provider>
   );
 }

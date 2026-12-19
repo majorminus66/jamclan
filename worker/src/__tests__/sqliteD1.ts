@@ -1,22 +1,23 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const migration001 = readFileSync(join(__dirname, '../../migrations/0001_init.sql'), 'utf8');
-const migration002 = readFileSync(join(__dirname, '../../migrations/0002_google_auth.sql'), 'utf8');
-const migration003 = readFileSync(join(__dirname, '../../migrations/0003_rules_and_deadlines.sql'), 'utf8');
-const migration004 = readFileSync(join(__dirname, '../../migrations/0004_music_league_pacing.sql'), 'utf8');
-const migration005 = readFileSync(join(__dirname, '../../migrations/0005_groups_and_relationships.sql'), 'utf8');
-const migration006 = readFileSync(join(__dirname, '../../migrations/0006_submission_note_visibility.sql'), 'utf8');
+// Every migration under worker/migrations/, applied in filename order (0001_, 0002_, ...),
+// so new migrations are picked up by the test database automatically.
+const migrationsDir = join(__dirname, '../../migrations');
+const migrations = readdirSync(migrationsDir)
+  .filter((name) => name.endsWith('.sql'))
+  .sort()
+  .map((name) => readFileSync(join(migrationsDir, name), 'utf8'));
 
 class MockD1PreparedStatement {
   private params: unknown[] = [];
 
   constructor(
     private db: DatabaseSync,
-    private sql: string
+    readonly sql: string
   ) {}
 
   bind(...values: unknown[]) {
@@ -80,12 +81,9 @@ class MockD1PreparedStatement {
 export function createSqliteD1(): D1Database {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec('PRAGMA foreign_keys = ON;');
-  sqlite.exec(migration001);
-  sqlite.exec(migration002);
-  sqlite.exec(migration003);
-  sqlite.exec(migration004);
-  sqlite.exec(migration005);
-  sqlite.exec(migration006);
+  for (const sql of migrations) {
+    sqlite.exec(sql);
+  }
 
   return {
     prepare(query: string) {
@@ -99,7 +97,11 @@ export function createSqliteD1(): D1Database {
       sqlite.exec('BEGIN;');
       try {
         for (const stmt of statements) {
-          results.push((await stmt.run()) as D1Result<T>);
+          // Like real D1, a batched SELECT returns its rows.
+          const isRead = /^\s*(SELECT|WITH)\b/i.test(
+            (stmt as unknown as { sql: string }).sql
+          );
+          results.push((await (isRead ? stmt.all() : stmt.run())) as D1Result<T>);
         }
         sqlite.exec('COMMIT;');
       } catch (err) {

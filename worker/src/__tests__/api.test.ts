@@ -286,6 +286,27 @@ describe('JamClan API end-to-end flow', () => {
       token2
     );
 
+    // League views report per-round participation for the viewer and everyone else.
+    type RoundSummary = {
+      id: string;
+      submittedCount: number;
+      votedCount: number;
+      userHasSubmitted: boolean;
+      userHasVoted: boolean;
+    };
+    const midVoteDetail = await api(`/api/leagues/${league.id}`, {}, token3);
+    const midVoteRound = (midVoteDetail.json.rounds as RoundSummary[]).find(
+      (r) => r.id === round.id
+    )!;
+    expect(midVoteRound.submittedCount).toBe(3);
+    expect(midVoteRound.votedCount).toBe(2);
+    expect(midVoteRound.userHasSubmitted).toBe(true);
+    expect(midVoteRound.userHasVoted).toBe(false);
+    const midVoteList = await api('/api/leagues', {}, token1);
+    const listed = (midVoteList.json.leagues as Array<{ activeRound: RoundSummary | null }>)[0];
+    expect(listed.activeRound?.votedCount).toBe(2);
+    expect(listed.activeRound?.userHasVoted).toBe(true);
+
     const voteView3 = await api(`/api/rounds/${round.id}`, {}, token3);
     const others3 = (voteView3.json.ballotTracks as Array<Record<string, unknown>>).filter(
       (t) => !t.isOwnSubmission

@@ -1,13 +1,19 @@
+import { lazy, Suspense } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthModal } from './components/AuthModal';
 import { Header } from './components/Header';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
+import { PageLoading } from './components/PageStates';
 import { HomePage } from './pages/HomePage';
-import { ClansPage } from './pages/ClansPage';
-import { ClanDetailPage } from './pages/ClanDetailPage';
-import { LeaguePage } from './pages/LeaguePage';
-import { RoundPage } from './pages/RoundPage';
+
+// Secondary routes load on demand so the landing page ships a smaller bundle.
+const ClansPage = lazy(() => import('./pages/ClansPage').then((m) => ({ default: m.ClansPage })));
+const ClanDetailPage = lazy(() =>
+  import('./pages/ClanDetailPage').then((m) => ({ default: m.ClanDetailPage }))
+);
+const LeaguePage = lazy(() => import('./pages/LeaguePage').then((m) => ({ default: m.LeaguePage })));
+const RoundPage = lazy(() => import('./pages/RoundPage').then((m) => ({ default: m.RoundPage })));
 
 export function App() {
   return (
@@ -16,14 +22,16 @@ export function App() {
         <HashRouter>
           <div className="app-shell">
             <Header />
-            <Routes>
-              <Route path="/" element={<HomePage />} />
-              <Route path="/clans" element={<ClansPage />} />
-              <Route path="/clan/:clanId" element={<ClanDetailPage />} />
-              <Route path="/league/:leagueId" element={<LeaguePage />} />
-              <Route path="/league/:leagueId/round/:roundId" element={<RoundPage />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+            <Suspense fallback={<PageLoading label="Loading..." />}>
+              <Routes>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/clans" element={<ClansPage />} />
+                <Route path="/clan/:clanId" element={<ClanDetailPage />} />
+                <Route path="/league/:leagueId" element={<LeaguePage />} />
+                <Route path="/league/:leagueId/round/:roundId" element={<RoundPage />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
             <AuthModal />
           </div>
         </HashRouter>

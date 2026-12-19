@@ -5,6 +5,8 @@ interface ModalProps {
   open: boolean;
   labelledBy: string;
   wide?: boolean;
+  /** Called when the user presses Escape. Omit to keep the modal open (e.g. while busy). */
+  onClose?: () => void;
   children: ReactNode;
 }
 
@@ -20,9 +22,23 @@ function updateModalDocumentState(delta: 1 | -1) {
   }
 }
 
-export function Modal({ open, labelledBy, wide = false, children }: ModalProps) {
+export function Modal({ open, labelledBy, wide = false, onClose, children }: ModalProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && onCloseRef.current) {
+        event.preventDefault();
+        onCloseRef.current();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;

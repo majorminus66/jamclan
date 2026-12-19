@@ -1,5 +1,5 @@
 import { Plus, Ticket, UserPlus } from 'lucide-react';
-import clamLogo from '../assets/clam-logo.png';
+import clamLogo from '../assets/clam-logo.webp';
 
 interface HeroBannerProps {
   isSignedIn: boolean;

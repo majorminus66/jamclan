@@ -265,7 +265,11 @@ export function VotingBallot({
 
       {error && <div className="error-banner">{error}</div>}
 
-      <Modal open={confirmOpen} labelledBy="confirm-ballot-title">
+      <Modal
+        open={confirmOpen}
+        labelledBy="confirm-ballot-title"
+        onClose={() => setConfirmOpen(false)}
+      >
         <div className="stack-md">
           <h2 id="confirm-ballot-title" className="modal-title">
             Submit final ballot?

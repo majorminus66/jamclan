@@ -103,12 +103,6 @@ export const api = {
   me() {
     return request<{ user: User }>('/api/auth/me');
   },
-  updateProfile(input: { displayName?: string; avatarHue?: number }) {
-    return request<{ user: User }>('/api/auth/me', {
-      method: 'PATCH',
-      body: JSON.stringify(input),
-    });
-  },
 
   // Clans
   listClans() {
@@ -125,26 +119,8 @@ export const api = {
       body: JSON.stringify(input),
     });
   },
-  joinClan(inviteCode: string) {
-    return request<{ clan: ClanDetailPayload['clan']; alreadyMember: boolean }>(
-      '/api/clans/join',
-      {
-        method: 'POST',
-        body: JSON.stringify({ inviteCode }),
-      }
-    );
-  },
   getClan(clanId: string) {
     return request<ClanDetailPayload>(`/api/clans/${encodeURIComponent(clanId)}`);
-  },
-  updateClan(clanId: string, input: { name?: string; description?: string }) {
-    return request<{ clan: ClanDetailPayload['clan'] }>(
-      `/api/clans/${encodeURIComponent(clanId)}`,
-      {
-        method: 'PATCH',
-        body: JSON.stringify(input),
-      }
-    );
   },
 
   // Leagues
@@ -170,66 +146,15 @@ export const api = {
       body: JSON.stringify(input),
     });
   },
-  joinLeague(inviteCode: string) {
-    return request<{ league: LeagueDetailPayload['league']; alreadyMember: boolean }>(
-      '/api/leagues/join',
-      {
-        method: 'POST',
-        body: JSON.stringify({ inviteCode }),
-      }
-    );
-  },
-  async joinByInviteCode(
+  /** Join a league or clan by invite code (or pasted invite link). */
+  joinByInviteCode(
     rawInviteCode: string,
     preferredType: 'league' | 'clan' = 'league'
   ): Promise<JoinInviteResult> {
-    const inviteCode = normalizeInviteCodeInput(rawInviteCode);
-    try {
-      return await request<JoinInviteResult>('/api/join', {
-        method: 'POST',
-        body: JSON.stringify({ inviteCode, preferredType }),
-      });
-    } catch (err) {
-      if (
-        !(err instanceof ApiError && err.status === 404 && err.message === 'Endpoint not found.')
-      ) {
-        throw err;
-      }
-
-      if (preferredType === 'clan') {
-        try {
-          const res = await this.joinClan(inviteCode);
-          return { type: 'clan', clan: res.clan, alreadyMember: res.alreadyMember };
-        } catch (clanErr) {
-          if (!(clanErr instanceof ApiError && clanErr.status === 404)) throw clanErr;
-          try {
-            const res = await this.joinLeague(inviteCode);
-            return { type: 'league', league: res.league, alreadyMember: res.alreadyMember };
-          } catch (leagueErr) {
-            if (leagueErr instanceof ApiError && leagueErr.status === 404) {
-              throw new ApiError('No league or clan matched that invite code.', 404);
-            }
-            throw leagueErr;
-          }
-        }
-      }
-
-      try {
-        const res = await this.joinLeague(inviteCode);
-        return { type: 'league', league: res.league, alreadyMember: res.alreadyMember };
-      } catch (leagueErr) {
-        if (!(leagueErr instanceof ApiError && leagueErr.status === 404)) throw leagueErr;
-        try {
-          const res = await this.joinClan(inviteCode);
-          return { type: 'clan', clan: res.clan, alreadyMember: res.alreadyMember };
-        } catch (clanErr) {
-          if (clanErr instanceof ApiError && clanErr.status === 404) {
-            throw new ApiError('No league or clan matched that invite code.', 404);
-          }
-          throw clanErr;
-        }
-      }
-    }
+    return request<JoinInviteResult>('/api/join', {
+      method: 'POST',
+      body: JSON.stringify({ inviteCode: normalizeInviteCodeInput(rawInviteCode), preferredType }),
+    });
   },
   getLeague(leagueId: string) {
     return request<LeagueDetailPayload>(`/api/leagues/${encodeURIComponent(leagueId)}`);

@@ -142,7 +142,7 @@ export function CreateLeagueModal({
   const selectedClan = clans.find((c) => c.id === clanId);
 
   return (
-    <Modal open={open} labelledBy="create-league-title" wide>
+    <Modal open={open} labelledBy="create-league-title" wide onClose={onClose}>
         <div className="modal-header">
           <h2 id="create-league-title" className="modal-title">
             Start a New League
