@@ -23,6 +23,7 @@ import { Leaderboard } from '../components/Leaderboard';
 import { LeagueRulesFields, type LeagueRulesDraft } from '../components/LeagueRulesFields';
 import { Modal } from '../components/Modal';
 import { RelationshipsPanel } from '../components/RelationshipsPanel';
+import { PageError, PageLoading, SignInGate } from '../components/PageStates';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
@@ -56,7 +57,7 @@ const INITIAL_RULES_DRAFT: LeagueRulesDraft = {
 export function LeaguePage() {
   const { leagueId = '' } = useParams();
   const navigate = useNavigate();
-  const { user, loading: authLoading, openAuthModal } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { showToast } = useToast();
 
   const [data, setData] = useState<LeagueDetailPayload | null>(null);
@@ -114,7 +115,7 @@ export function LeaguePage() {
   const loadSeq = useRef(0);
 
   const loadLeague = useCallback(
-    async (options: { silent?: boolean } = {}) => {
+    async (options: { silent?: boolean; syncForm?: boolean } = {}) => {
       if (!user || !leagueId) {
         setLoading(false);
         return;
@@ -129,7 +130,8 @@ export function LeaguePage() {
         if (seq !== loadSeq.current) return;
         setData(res);
         setError('');
-        if (options.silent) return; // keep any in-progress settings edits intact
+        // Background refreshes keep any in-progress settings edits intact.
+        if (options.silent && !options.syncForm) return;
         setEditName(res.league.name);
         setEditDesc(res.league.description);
         setEditRules({
@@ -183,8 +185,12 @@ export function LeaguePage() {
   const copyInvite = async () => {
     if (!data) return;
     const link = buildInviteLink(data.league.inviteCode);
-    await navigator.clipboard.writeText(link).catch(() => {});
-    showToast(`Copied invite link (code: ${data.league.inviteCode})`, 'success');
+    try {
+      await navigator.clipboard.writeText(link);
+      showToast(`Copied invite link (code: ${data.league.inviteCode})`, 'success');
+    } catch {
+      showToast(`Couldn't copy automatically. Invite code: ${data.league.inviteCode}`, 'error');
+    }
   };
 
   const handleConfirmLeagueAction = async () => {
@@ -252,7 +258,7 @@ export function LeaguePage() {
         scheduleApplyScope: editRules.scheduleApplyScope ?? 'upcoming',
       });
       showToast('League settings updated!', 'success');
-      await loadLeague();
+      await loadLeague({ silent: true, syncForm: true });
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to update settings.', 'error');
     } finally {
@@ -260,49 +266,18 @@ export function LeaguePage() {
     }
   };
 
-  if (!user && authLoading) {
-    return (
-      <main className="page-container" style={{ paddingTop: 28 }}>
-        <div className="neu-card" style={{ padding: 32 }}>Loading league...</div>
-      </main>
-    );
-  }
-
+  if (!user && authLoading) return <PageLoading label="Loading league..." />;
   if (!user) {
     return (
-      <main className="page-container" style={{ paddingTop: 28 }}>
-        <div className="neu-card" style={{ padding: 36, textAlign: 'center', alignItems: 'center' }}>
-          <h1 style={{ margin: 0, fontSize: '1.6rem', fontWeight: 800 }}>Sign in to view this league</h1>
-          <p style={{ margin: '8px 0 18px', color: 'var(--ink-secondary)' }}>
-            Sign in or create a quick player profile to submit songs and vote.
-          </p>
-          <button type="button" className="btn btn-primary" onClick={openAuthModal}>
-            Sign In / Create Account
-          </button>
-        </div>
-      </main>
+      <SignInGate title="Sign in to view this league">
+        Sign in or create a quick player profile to submit songs and vote.
+      </SignInGate>
     );
   }
-
-  if (loading) {
-    return (
-      <main className="page-container" style={{ paddingTop: 28 }}>
-        <div className="neu-card" style={{ padding: 32 }}>Loading league...</div>
-      </main>
-    );
-  }
-
+  if (loading) return <PageLoading label="Loading league..." />;
   if (error || !data) {
     return (
-      <main className="page-container" style={{ paddingTop: 28 }}>
-        <div className="stack-md">
-          <Link to="/" className="btn btn-neu btn-sm" style={{ alignSelf: 'flex-start' }}>
-            <ArrowLeft size={15} />
-            Back to JamClan
-          </Link>
-          <div className="error-banner">{error || 'League not found.'}</div>
-        </div>
-      </main>
+      <PageError message={error || 'League not found.'} backTo="/" backLabel="Back to JamClan" />
     );
   }
 
@@ -323,6 +298,8 @@ export function LeaguePage() {
     members.find((m) => m.role === 'host') ??
     null;
   const currentVoteNeeded = currentRound?.status === 'VOTING' && !currentRound.userHasVoted;
+  const currentPickNeeded =
+    currentRound?.status === 'SUBMITTING' && !currentRound.userHasSubmitted;
 
   return (
     <main className="page-container" style={{ paddingTop: 22 }}>
@@ -599,6 +576,12 @@ export function LeaguePage() {
                           Pick Saved
                         </span>
                       )}
+                      {currentPickNeeded && (
+                        <span className="action-needed-pill" role="status">
+                          <AlertCircle size={14} />
+                          Action needed: Submit
+                        </span>
+                      )}
                       {currentVoteNeeded && (
                         <span className="action-needed-pill" role="status">
                           <AlertCircle size={14} />
@@ -636,7 +619,9 @@ export function LeaguePage() {
                   >
                     {currentVoteNeeded
                       ? 'Vote Now'
-                      : currentRound.status === 'RESULTS'
+                      : currentPickNeeded
+                        ? 'Submit a Pick'
+                        : currentRound.status === 'RESULTS'
                         ? 'View Results'
                         : `Open Round ${currentRound.roundNumber}`}
                     <ArrowRight size={16} />
@@ -734,6 +719,18 @@ export function LeaguePage() {
                   <div className="row-between">
                     <span className="league-round-meta">Round {r.roundNumber}</span>
                     <div className="row-gap" style={{ gap: 8 }}>
+                      {r.status === 'SUBMITTING' && !r.userHasSubmitted && (
+                        <span className="action-needed-pill" role="status">
+                          <AlertCircle size={14} />
+                          Pick needed
+                        </span>
+                      )}
+                      {r.status === 'SUBMITTING' && r.userHasSubmitted && (
+                        <span className="phase-pill phase-RESULTS">
+                          <Check size={13} />
+                          Pick Saved
+                        </span>
+                      )}
                       {r.status === 'VOTING' && !r.userHasVoted && (
                         <span className="action-needed-pill" role="status">
                           <AlertCircle size={14} />
@@ -884,7 +881,11 @@ export function LeaguePage() {
         }}
       />
 
-      <Modal open={confirmAction !== null} labelledBy="league-confirm-title">
+      <Modal
+        open={confirmAction !== null}
+        labelledBy="league-confirm-title"
+        onClose={actionBusy ? undefined : () => setConfirmAction(null)}
+      >
         <div className="modal-header">
           <div className="row-gap">
             {confirmAction === 'delete' ? (

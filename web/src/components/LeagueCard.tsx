@@ -12,6 +12,7 @@ export function LeagueCard({ league }: LeagueCardProps) {
   const active = league.activeRound;
   const isCompleted = Boolean(league.isCompleted);
   const voteNeeded = !isCompleted && active?.status === 'VOTING' && !active.userHasVoted;
+  const pickNeeded = !isCompleted && active?.status === 'SUBMITTING' && !active.userHasSubmitted;
   const totalMembers = Math.max(1, league.memberCount);
 
   let progressDone = 0;
@@ -100,6 +101,18 @@ export function LeagueCard({ league }: LeagueCardProps) {
               </span>
             </div>
             <p className="league-round-prompt">{active.prompt}</p>
+            {pickNeeded && (
+              <span className="action-needed-pill" role="status">
+                <AlertCircle size={14} />
+                Action needed: Submit
+              </span>
+            )}
+            {!isCompleted && active.status === 'SUBMITTING' && active.userHasSubmitted && (
+              <span className="status-done-pill">
+                <CheckCircle2 size={14} />
+                Pick saved
+              </span>
+            )}
             {voteNeeded && (
               <span className="action-needed-pill" role="status">
                 <AlertCircle size={14} />
