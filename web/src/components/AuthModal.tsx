@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { ApiError } from '../lib/api';
 import { useToast } from '../context/ToastContext';
 import { renderGoogleSignInButton } from '../lib/googleAuth';
 import { Modal } from './Modal';
@@ -27,6 +28,11 @@ export function AuthModal() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [googleReady, setGoogleReady] = useState(false);
+  // PIN sign-in throttling feedback (the Worker enforces the actual lockout).
+  const [failedAttempts, setFailedAttempts] = useState(0);
+  const [lockedUntil, setLockedUntil] = useState<number | null>(null);
+  const [lockedUsername, setLockedUsername] = useState('');
+  const googleSlotRef = useRef<HTMLDivElement | null>(null);
 
   const resetForm = (nextMode: 'login' | 'register') => {
     setMode(nextMode);
@@ -35,6 +41,9 @@ export function AuthModal() {
     setPassword('');
     setError('');
     setBusy(false);
+    setFailedAttempts(0);
+    setLockedUntil(null);
+    setLockedUsername('');
   };
 
   // Start every open from a clean form on the requested tab, and wipe the fields
@@ -84,7 +93,34 @@ export function AuthModal() {
     };
   }, [authModalOpen, googleClientId, loginWithGoogle, showToast]);
 
+  // Re-enable the form once the lockout expires.
+  useEffect(() => {
+    if (lockedUntil === null) return;
+    const ms = lockedUntil - Date.now();
+    if (ms <= 0) {
+      setLockedUntil(null);
+      return;
+    }
+    // setTimeout overflows past ~24.8 days; lockouts are at most 24 hours.
+    const id = window.setTimeout(() => setLockedUntil(null), ms);
+    return () => window.clearTimeout(id);
+  }, [lockedUntil]);
+
+  const suggestGoogle = mode === 'login' && (failedAttempts >= 2 || lockedUntil !== null);
+
+  // Draw attention to the Google button as soon as we start suggesting it.
+  useEffect(() => {
+    if (suggestGoogle && googleClientId) {
+      googleSlotRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }, [suggestGoogle, googleClientId]);
+
   if (!authModalOpen) return null;
+
+  const isLocked =
+    mode === 'login' &&
+    lockedUntil !== null &&
+    username.trim().toLowerCase() === lockedUsername;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -117,6 +153,17 @@ export function AuthModal() {
       setPassword('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed.');
+      if (mode === 'login' && err instanceof ApiError) {
+        if (err.status === 429) {
+          const until = Date.parse(String(err.details.lockedUntil ?? ''));
+          setLockedUntil(Number.isFinite(until) ? until : Date.now() + 60 * 60 * 1000);
+          setLockedUsername(username.trim().toLowerCase());
+          setFailedAttempts((n) => Math.max(n, 5));
+        } else if (err.status === 401) {
+          const serverCount = Number(err.details.failedAttempts);
+          setFailedAttempts((n) => (Number.isFinite(serverCount) ? serverCount : n + 1));
+        }
+      }
     } finally {
       setBusy(false);
     }
@@ -140,7 +187,13 @@ export function AuthModal() {
 
         <div className="stack-md" style={{ marginBottom: 18 }}>
           {googleClientId ? (
-            <div className="google-signin-slot" aria-busy={!googleReady}>
+            <div
+              ref={googleSlotRef}
+              className={
+                suggestGoogle ? 'google-signin-slot google-signin-slot--suggested' : 'google-signin-slot'
+              }
+              aria-busy={!googleReady}
+            >
               {!googleReady && (
                 <div className="google-signin-placeholder" aria-hidden="true">
                   Loading Google Sign-In…
@@ -260,16 +313,42 @@ export function AuthModal() {
             />
           </div>
 
-          {error && <div className="error-banner">{error}</div>}
+          {error && (
+            <div className="error-banner" role="alert">
+              {error}
+            </div>
+          )}
+
+          {suggestGoogle && (
+            <div className="info-banner" style={{ fontSize: '0.84rem' }}>
+              {googleClientId ? (
+                <>
+                  <strong>Having trouble with your PIN?</strong> Try{' '}
+                  <strong>Continue with Google</strong> above instead. No PIN needed.
+                </>
+              ) : (
+                <>
+                  <strong>Can&apos;t remember your PIN?</strong> Too many wrong guesses will lock
+                  this username for a while, so double-check it before trying again.
+                </>
+              )}
+            </div>
+          )}
 
           <button
             type="submit"
             id="auth-submit-btn"
             className="btn btn-primary"
-            disabled={busy}
+            disabled={busy || isLocked}
             style={{ width: '100%' }}
           >
-            {busy ? 'Please wait...' : mode === 'login' ? 'Sign In' : 'Create Account'}
+            {busy
+              ? 'Please wait...'
+              : isLocked
+                ? 'Sign-in locked'
+                : mode === 'login'
+                  ? 'Sign In'
+                  : 'Create Account'}
           </button>
         </form>
     </Modal>

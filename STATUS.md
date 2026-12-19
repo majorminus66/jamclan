@@ -34,7 +34,7 @@ _Last updated: 2026-12-14_
    - Provide `CLOUDFLARE_API_TOKEN` via `<credential-card>` (never paste in chat).
 2. **D1 Database & Worker Deploy (Agent, once token is provided):**
    - Run `npx wrangler d1 create jamclan-db` in `worker/` and update `database_id` in `worker/wrangler.toml`.
-   - Run `npm run db:migrate:remote` in `worker/` to apply migrations `0001`–`0005`.
+   - Run `npm run db:migrate:remote` in `worker/` to apply all migrations (`0001`–`0007`, incl. the sign-in lockout table).
    - Set `JWT_SECRET` (`npx wrangler secret put JWT_SECRET`) and `SPOTIFY_CLIENT_SECRET` (`npx wrangler secret put SPOTIFY_CLIENT_SECRET` — user must provide via `<credential-card>` or Cloudflare dashboard).
    - Run `npx wrangler deploy` in `worker/` and note the deployed Worker URL.
    - Commit & push updated `worker/wrangler.toml` to `main`.

@@ -883,6 +883,29 @@
   overflow: visible;
 }
 
+/* Pulses a ring around the Google button after repeated failed PIN attempts. */
+.google-signin-slot--suggested .google-signin-mount {
+  border-radius: var(--radius-pill);
+  animation: googleSuggestPulse 1.6s ease-in-out 3;
+  box-shadow: 0 0 0 3px rgba(66, 133, 244, 0.45);
+}
+
+@keyframes googleSuggestPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px rgba(66, 133, 244, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgba(66, 133, 244, 0.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .google-signin-slot--suggested .google-signin-mount {
+    animation: none;
+  }
+}
+
 .google-signin-placeholder {
   position: absolute;
   inset: 4px 0;

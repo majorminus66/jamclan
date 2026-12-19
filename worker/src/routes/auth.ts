@@ -1,6 +1,12 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { generateId, hashPassword, signJwt, verifyPassword } from '../lib/crypto';
 import { verifyGoogleIdToken } from '../lib/googleAuth';
+import {
+  attemptsRemaining,
+  clearLoginAttempts,
+  describeLockout,
+  reserveLoginAttempt,
+} from '../lib/loginLockout';
 import { getAuthUser, getJwtSecret, requireAuth } from '../middleware/auth';
 import type { AppVariables, Env, UserRow } from '../types';
 
@@ -38,6 +44,24 @@ async function findAvailableUsername(db: D1Database, base: string): Promise<stri
     if (!clash) return candidate;
   }
   return `${base.slice(0, 16)}_${generateId().slice(0, 6)}`;
+}
+
+const USERNAME_PATTERN = /^[a-z0-9_.-]{2,24}$/;
+
+function lockedOut(c: Context, lockedUntil: number, now: number) {
+  const retryAfterSeconds = Math.max(1, Math.ceil((lockedUntil - now) / 1000));
+  c.header('Retry-After', String(retryAfterSeconds));
+  return c.json(
+    {
+      error: `Too many failed sign-in attempts. Try again in ${describeLockout(
+        lockedUntil,
+        now
+      )}, or sign in with Google instead.`,
+      lockedUntil: new Date(lockedUntil).toISOString(),
+      attemptsRemaining: 0,
+    },
+    429
+  );
 }
 
 auth.post('/google', async (c) => {
@@ -156,7 +180,7 @@ auth.post('/register', async (c) => {
   const displayNameRaw = (body as Record<string, unknown>).displayName;
   const password = (body as Record<string, unknown>).password;
 
-  if (!/^[a-z0-9_.-]{2,24}$/.test(username)) {
+  if (!USERNAME_PATTERN.test(username)) {
     return c.json(
       { error: 'Username must be 2–24 characters using letters, numbers, ., _, or -.' },
       400
@@ -222,6 +246,18 @@ auth.post('/login', async (c) => {
     return c.json({ error: 'Username and PIN/password are required.' }, 400);
   }
 
+  // No account can have a malformed username, so don't spend a lockout row on one.
+  if (!USERNAME_PATTERN.test(username)) {
+    return c.json({ error: 'Invalid username or PIN/password.' }, 401);
+  }
+
+  // Throttle per username (existing or not, so lockouts don't reveal which accounts exist).
+  const now = Date.now();
+  const attempt = await reserveLoginAttempt(c.env.DB, username, now);
+  if (!attempt.allowed) {
+    return lockedOut(c, attempt.lockedUntil, now);
+  }
+
   const user = await c.env.DB.prepare(
     'SELECT id, username, display_name, password_hash, avatar_hue, email, avatar_url FROM users WHERE username = ?'
   )
@@ -229,8 +265,23 @@ auth.post('/login', async (c) => {
     .first<UserRow>();
 
   if (!user || !(await verifyPassword(password, user.password_hash))) {
-    return c.json({ error: 'Invalid username or PIN/password.' }, 401);
+    if (attempt.lockedUntil) {
+      return lockedOut(c, attempt.lockedUntil, now);
+    }
+    const remaining = attemptsRemaining(attempt.failedCount);
+    return c.json(
+      {
+        error: `Invalid username or PIN/password. ${remaining} attempt${
+          remaining === 1 ? '' : 's'
+        } left before sign-in is locked.`,
+        attemptsRemaining: remaining,
+        failedAttempts: attempt.failedCount,
+      },
+      401
+    );
   }
+
+  await clearLoginAttempts(c.env.DB, username);
 
   const token = await signJwt({ sub: user.id, username: user.username }, getJwtSecret(c.env));
 

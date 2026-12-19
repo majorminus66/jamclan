@@ -23,10 +23,13 @@ const TOKEN_STORAGE_KEY = 'jamclan_auth_token';
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  /** The full JSON error body, for endpoints that return extra fields (e.g. lockout info). */
+  details: Record<string, unknown>;
+  constructor(message: string, status: number, details: Record<string, unknown> = {}) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.details = details;
   }
 }
 
@@ -63,7 +66,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) {
     const msg = typeof data.error === 'string' ? data.error : `Request failed (${res.status})`;
-    throw new ApiError(msg, res.status);
+    throw new ApiError(msg, res.status, data);
   }
 
   return data as T;
