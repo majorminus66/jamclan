@@ -1,5 +1,6 @@
 import { API_BASE_URL, normalizeInviteCodeInput } from './config';
 import type {
+  AccountSecurity,
   ClanDetailPayload,
   ClanListItem,
   DeadlineMode,
@@ -85,10 +86,11 @@ export const api = {
   },
 
   // Auth
-  loginWithGoogle(credential: string) {
-    return request<{ token: string; user: User }>('/api/auth/google', {
+  /** Pass `username` to recover that account; Google must already be linked to it. */
+  loginWithGoogle(credential: string, username?: string) {
+    return request<{ token: string; user: User; recovered?: boolean }>('/api/auth/google', {
       method: 'POST',
-      body: JSON.stringify({ credential }),
+      body: JSON.stringify(username ? { credential, username } : { credential }),
     });
   },
   register(input: { username: string; displayName: string; password: string }) {
@@ -105,6 +107,21 @@ export const api = {
   },
   me() {
     return request<{ user: User }>('/api/auth/me');
+  },
+  getAccountSecurity() {
+    return request<{ security: AccountSecurity }>('/api/auth/me/security');
+  },
+  linkGoogle(input: { credential: string; currentPin?: string }) {
+    return request<{ security: AccountSecurity }>('/api/auth/me/google', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+  setPin(input: { newPin: string; currentPin?: string; googleCredential?: string }) {
+    return request<{ security: AccountSecurity }>('/api/auth/me/pin', {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    });
   },
 
   // Clans

@@ -18,6 +18,8 @@ export interface VerifiedGoogleClaims {
   email: string | null;
   name: string | null;
   picture: string | null;
+  /** `iat` in epoch seconds, when Google issued the token (null if absent). */
+  issuedAt: number | null;
 }
 
 export interface VerifyGoogleOptions {
@@ -179,5 +181,7 @@ export async function verifyGoogleIdToken(
       ? payload.picture.trim()
       : null;
 
-  return { sub, email, name, picture };
+  const issuedAt = typeof payload.iat === 'number' && Number.isFinite(payload.iat) ? payload.iat : null;
+
+  return { sub, email, name, picture, issuedAt };
 }

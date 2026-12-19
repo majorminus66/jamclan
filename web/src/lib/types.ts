@@ -12,6 +12,13 @@ export interface User {
   avatarUrl?: string | null;
 }
 
+/** Which sign-in methods an account has (GET /api/auth/me/security). */
+export interface AccountSecurity {
+  googleLinked: boolean;
+  googleEmail: string | null;
+  hasPin: boolean;
+}
+
 export interface LeagueRules {
   songsPerRound: number;
   pointsPerRound: number;

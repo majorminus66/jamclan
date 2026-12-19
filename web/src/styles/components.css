@@ -2047,3 +2047,23 @@
 .page-state-back {
   align-self: flex-start;
 }
+
+/* ---------- Account sign-in & recovery modal ---------- */
+.account-section-title {
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.account-copy {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+  overflow-wrap: break-word;
+}
+
+.account-submit {
+  width: 100%;
+}
