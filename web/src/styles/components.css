@@ -1307,6 +1307,11 @@
   gap: 10px;
   width: max-content;
   max-width: min(420px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.toast-container > * {
+  pointer-events: auto;
 }
 
 .toast-pill {
@@ -1318,6 +1323,20 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+.toast-pill.toast-error {
+  border-color: rgba(209, 67, 91, 0.35);
+}
+
+.toast-pill.toast-success {
+  border-color: rgba(29, 185, 84, 0.35);
+}
+
+.icon-btn.toast-dismiss {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
 }
 
 .error-banner {
@@ -1997,4 +2016,34 @@
 .neu-input::placeholder {
   opacity: 0.75;
   font-style: italic;
+}
+
+/* ---------- Page states (loading / signed-out gate / error) ---------- */
+.page-state {
+  padding-top: 28px;
+}
+
+.page-state-card {
+  padding: 32px;
+}
+
+.page-state-gate {
+  padding: 36px;
+  text-align: center;
+  align-items: center;
+}
+
+.page-state-title {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+
+.page-state-copy {
+  margin: 0;
+  color: var(--ink-secondary);
+}
+
+.page-state-back {
+  align-self: flex-start;
 }

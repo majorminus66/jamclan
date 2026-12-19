@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { LogOut, User, UserCheck } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
-import clamLogo from '../assets/clam-logo.png';
+import clamLogo from '../assets/clam-logo.webp';
 import { useAuth } from '../context/AuthContext';
 import { AvatarChip } from './AvatarChip';
 

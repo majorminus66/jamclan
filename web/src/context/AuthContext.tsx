@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
   type ReactNode,
 } from 'react';
@@ -162,29 +163,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     showToast('Disconnected Spotify account', 'info');
   }, [showToast]);
 
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        loading,
-        googleClientId,
-        spotifySession,
-        authModalOpen,
-        authModalMode,
-        authModalSession,
-        openAuthModal,
-        closeAuthModal,
-        loginWithGoogle,
-        login,
-        register,
-        logout,
-        connectSpotify,
-        disconnectSpotify,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+  // Memoized so consumers only re-render when auth state actually changes.
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      user,
+      loading,
+      googleClientId,
+      spotifySession,
+      authModalOpen,
+      authModalMode,
+      authModalSession,
+      openAuthModal,
+      closeAuthModal,
+      loginWithGoogle,
+      login,
+      register,
+      logout,
+      connectSpotify,
+      disconnectSpotify,
+    }),
+    [
+      user,
+      loading,
+      googleClientId,
+      spotifySession,
+      authModalOpen,
+      authModalMode,
+      authModalSession,
+      openAuthModal,
+      closeAuthModal,
+      loginWithGoogle,
+      login,
+      register,
+      logout,
+      connectSpotify,
+      disconnectSpotify,
+    ]
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

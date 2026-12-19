@@ -5,12 +5,13 @@ import { AvatarChip } from '../components/AvatarChip';
 import { CreateClanModal } from '../components/CreateClanModal';
 import { CreateLeagueModal } from '../components/CreateLeagueModal';
 import { JoinCodeModal } from '../components/JoinCodeModal';
+import { PageLoading, SignInGate } from '../components/PageStates';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 import type { ClanListItem } from '../lib/types';
 
 export function ClansPage() {
-  const { user, openAuthModal } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
 
   const [clans, setClans] = useState<ClanListItem[]>([]);
@@ -42,19 +43,12 @@ export function ClansPage() {
     void loadClans();
   }, [loadClans]);
 
+  if (!user && authLoading) return <PageLoading label="Loading clans..." />;
   if (!user) {
     return (
-      <main className="page-container" style={{ paddingTop: 28 }}>
-        <div className="neu-card" style={{ padding: 36, textAlign: 'center', alignItems: 'center' }}>
-          <h1 style={{ margin: 0, fontSize: '1.6rem', fontWeight: 800 }}>Sign in to view Clans</h1>
-          <p style={{ margin: '6px 0 14px', color: 'var(--ink-secondary)' }}>
-            Keep your clans together across seasons and track all-time awards and rivalries.
-          </p>
-          <button type="button" className="btn btn-primary" onClick={openAuthModal}>
-            Sign In
-          </button>
-        </div>
-      </main>
+      <SignInGate title="Sign in to view your clans">
+        Keep your clans together across seasons and track all-time awards and rivalries.
+      </SignInGate>
     );
   }
 

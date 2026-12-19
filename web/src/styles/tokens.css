@@ -29,7 +29,7 @@
   --accent-sky: #2587c9;
   --accent-danger: #d1435b;
 
-  /* Neumorphic depth system — see /AGENTS.md for full UI rules
+  /* Neumorphic depth system — see .agents/rules/ui-guidelines.md for full UI rules
    * - Raised (--neu-shadow / --neu-shadow-sm): top-level cards + all clickable controls.
    * - Inset (--neu-inset / --neu-inset-sm): nested info/cards, badges, readouts, banners, form inputs.
    * - Frameless: never wrap buttons in a neumorphic container bubble.

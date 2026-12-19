@@ -4,10 +4,13 @@
   "version": "1.0.0",
   "description": "JamClan — $0 Music League app hosted on GitHub Pages + Cloudflare Workers & D1",
   "scripts": {
+    "setup": "npm --prefix web ci && npm --prefix worker ci",
     "dev:web": "npm --prefix web run dev",
     "dev:worker": "npm --prefix worker run dev",
     "build": "npm --prefix web run build",
     "test": "npm --prefix worker test",
+    "typecheck": "npm --prefix worker run typecheck && npm --prefix web run typecheck",
+    "check": "npm run typecheck && npm test && npm run build",
     "db:migrate:local": "npm --prefix worker run db:migrate:local"
   }
 }

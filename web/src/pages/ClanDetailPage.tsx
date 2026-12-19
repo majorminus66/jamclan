@@ -4,6 +4,7 @@ import { ArrowLeft, Award, Copy, Crown, Flame, Plus, Sparkles, Trophy, Users } f
 import { AvatarChip } from '../components/AvatarChip';
 import { CreateLeagueModal } from '../components/CreateLeagueModal';
 import { RelationshipsPanel } from '../components/RelationshipsPanel';
+import { PageError, PageLoading, SignInGate } from '../components/PageStates';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
@@ -15,7 +16,7 @@ type ClanTab = 'overview' | 'leagues';
 
 export function ClanDetailPage() {
   const { clanId = '' } = useParams();
-  const { user, openAuthModal } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
@@ -54,45 +55,25 @@ export function ClanDetailPage() {
   const copyInviteCode = async () => {
     if (!data) return;
     const link = buildInviteLink(data.clan.inviteCode);
-    await navigator.clipboard.writeText(link).catch(() => {});
-    showToast(`Copied clan invite link (code: ${data.clan.inviteCode})`, 'success');
+    try {
+      await navigator.clipboard.writeText(link);
+      showToast(`Copied clan invite link (code: ${data.clan.inviteCode})`, 'success');
+    } catch {
+      showToast(`Couldn't copy automatically. Clan code: ${data.clan.inviteCode}`, 'error');
+    }
   };
 
+  if (!user && authLoading) return <PageLoading label="Loading clan stats..." />;
   if (!user) {
     return (
-      <main className="page-container" style={{ paddingTop: 28 }}>
-        <div className="neu-card" style={{ padding: 36, textAlign: 'center', alignItems: 'center' }}>
-          <h1 style={{ margin: 0, fontSize: '1.6rem', fontWeight: 800 }}>Sign in to view this clan</h1>
-          <button type="button" className="btn btn-primary" style={{ marginTop: 14 }} onClick={openAuthModal}>
-            Sign In
-          </button>
-        </div>
-      </main>
+      <SignInGate title="Sign in to view this clan">
+        Clan stats, standings, and rivalries are visible to clan members.
+      </SignInGate>
     );
   }
-
-  if (loading) {
-    return (
-      <main className="page-container" style={{ paddingTop: 28 }}>
-        <div className="neu-card" style={{ padding: 36 }}>
-          Loading clan stats...
-        </div>
-      </main>
-    );
-  }
-
+  if (loading) return <PageLoading label="Loading clan stats..." />;
   if (error || !data) {
-    return (
-      <main className="page-container" style={{ paddingTop: 28 }}>
-        <div className="stack-md">
-          <Link to="/clans" className="btn btn-neu btn-sm" style={{ alignSelf: 'flex-start' }}>
-            <ArrowLeft size={15} />
-            All Clans
-          </Link>
-          <div className="error-banner">{error || 'Clan not found.'}</div>
-        </div>
-      </main>
-    );
+    return <PageError message={error || 'Clan not found.'} backTo="/clans" backLabel="All Clans" />;
   }
 
   const { clan, summary, members, highlights, standings, leagues, myRelationships } = data;

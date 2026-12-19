@@ -170,7 +170,7 @@ export function AuthModal() {
   };
 
   return (
-    <Modal open={authModalOpen} labelledBy="auth-modal-title">
+    <Modal open={authModalOpen} labelledBy="auth-modal-title" onClose={closeAuthModal}>
         <div className="modal-header">
           <h2 id="auth-modal-title" className="modal-title">
             {mode === 'login' ? 'Sign In to JamClan' : 'Create Your Player Profile'}

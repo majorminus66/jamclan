@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(npm run *)",
+      "Bash(npm test*)",
+      "Bash(npm ci*)",
+      "Bash(npm --prefix web *)",
+      "Bash(npm --prefix worker *)",
+      "Bash(npx tsc *)",
+      "Bash(npx vitest *)",
+      "Bash(npx vite build*)",
+      "Bash(npx wrangler deploy --dry-run*)",
+      "Bash(npx wrangler d1 migrations apply jamclan-db --local*)",
+      "Bash(npx wrangler d1 migrations list jamclan-db --local*)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git show*)",
+      "Bash(git branch*)",
+      "Bash(git checkout -b *)",
+      "Bash(git add *)",
+      "Bash(git commit *)"
+    ],
+    "ask": [
+      "Bash(npx wrangler deploy)",
+      "Bash(npm run deploy*)",
+      "Bash(npm --prefix worker run deploy*)",
+      "Bash(npm run db:migrate:remote*)",
+      "Bash(npm --prefix worker run db:migrate:remote*)",
+      "Bash(npx wrangler d1 * --remote*)",
+      "Bash(npx wrangler secret *)",
+      "Bash(git push*)"
+    ],
+    "deny": [
+      "Read(./worker/.dev.vars)",
+      "Read(./web/.env.local)",
+      "Read(**/.env)",
+      "Read(**/.env.*)"
+    ]
+  }
+}

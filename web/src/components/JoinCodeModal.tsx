@@ -99,7 +99,7 @@ export function JoinCodeModal({
   };
 
   return (
-    <Modal open={open} labelledBy="join-code-title">
+    <Modal open={open} labelledBy="join-code-title" onClose={onClose}>
       <div className="modal-header">
         <div className="row-gap">
           <Ticket size={18} />

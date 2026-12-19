@@ -54,7 +54,7 @@ export function CreateClanModal({
   };
 
   return (
-    <Modal open={open} labelledBy="create-clan-title">
+    <Modal open={open} labelledBy="create-clan-title" onClose={onClose}>
         <div className="modal-header">
           <div className="row-gap">
             <Users size={18} />
