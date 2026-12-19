@@ -24,6 +24,6 @@ _Last updated: 2026-12-19_
 
 ## Ideas / known gaps
 
-- Login has no rate limiting; 4-character PINs are guessable by brute force.
+- PIN and Google accounts are separate (no linking), so a locked-out PIN user who uses Google gets a new account.
 - No ESLint/Prettier yet; many components still use inline styles instead of CSS classes.
 - API payload types are duplicated between `worker/` and `web/src/lib/types.ts`.
