@@ -1,20 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import { KeyRound, LogOut, User, UserCheck } from 'lucide-react';
+import { Bell, KeyRound, LogOut, User, UserCheck } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import clamLogo from '../assets/clam-logo.webp';
 import { useAuth } from '../context/AuthContext';
 import { AvatarChip } from './AvatarChip';
+import { NotificationSettingsModal } from './NotificationSettingsModal';
 
 export function Header() {
   const { user, openAuthModal, openAccountModal, logout } = useAuth();
   const location = useLocation();
   const inClans = location.pathname.startsWith('/clans') || location.pathname.startsWith('/clan/');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
   const profileBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     setMenuOpen(false);
+    if (!user) setNotifOpen(false);
   }, [location.pathname, user]);
 
   useEffect(() => {
@@ -116,6 +119,19 @@ export function Header() {
                   <div className="profile-menu-divider" role="separator" />
                   <button
                     type="button"
+                    id="nav-notifications-btn"
+                    role="menuitem"
+                    className="btn btn-neu btn-sm profile-menu-logout"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setNotifOpen(true);
+                    }}
+                  >
+                    <Bell size={15} aria-hidden="true" />
+                    Notifications
+                  </button>
+                  <button
+                    type="button"
                     id="nav-account-btn"
                     role="menuitem"
                     className="btn btn-neu btn-sm profile-menu-logout"
@@ -156,6 +172,9 @@ export function Header() {
           )}
         </div>
       </nav>
+      {user && (
+        <NotificationSettingsModal open={notifOpen} onClose={() => setNotifOpen(false)} />
+      )}
     </header>
   );
 }

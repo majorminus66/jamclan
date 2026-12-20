@@ -19,6 +19,26 @@ export interface AccountSecurity {
   hasPin: boolean;
 }
 
+export type NotificationSettingKey =
+  | 'clanLeagueStarted'
+  | 'submissionsOpen'
+  | 'votingOpen'
+  | 'voting24h'
+  | 'voting1h'
+  | 'roundConcluded'
+  | 'leagueConcluded';
+
+export type NotificationSettings = Record<NotificationSettingKey, boolean>;
+
+export interface NotificationState {
+  settings: NotificationSettings;
+  /** False until the server has VAPID keys configured. */
+  pushConfigured: boolean;
+  vapidPublicKey: string | null;
+  /** Devices (browsers / installed apps) registered for this account. */
+  deviceCount: number;
+}
+
 export interface LeagueRules {
   songsPerRound: number;
   pointsPerRound: number;

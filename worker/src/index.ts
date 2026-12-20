@@ -1,14 +1,17 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { syncAllDueRounds } from './lib/deadlines';
+import { dispatchNotifications } from './lib/notifications';
 import authRoutes from './routes/auth';
 import clanRoutes from './routes/clans';
 import inviteRoutes from './routes/invites';
 import leagueRoutes from './routes/leagues';
+import notificationRoutes from './routes/notifications';
 import roundRoutes from './routes/rounds';
 import spotifyRoutes from './routes/spotify';
 import submissionRoutes from './routes/submissions';
 import voteRoutes from './routes/votes';
+import { isPushConfigured } from './lib/webPush';
 import type { AppVariables, Env } from './types';
 
 export function createApp() {
@@ -53,6 +56,19 @@ export function createApp() {
     }
   });
 
+  // Game mutations (and the lazy deadline sync inside them) can create push-worthy events;
+  // dispatch right after the response so players hear about them without waiting for cron.
+  app.use('/api/*', async (c, next) => {
+    await next();
+    if (c.req.method === 'GET' || c.req.method === 'OPTIONS' || c.res.status >= 400) return;
+    if (c.req.path.startsWith('/api/notifications')) return;
+    try {
+      c.executionCtx.waitUntil(dispatchNotifications(c.env).catch((e) => console.error(e)));
+    } catch {
+      // No ExecutionContext (unit tests): cron still covers it.
+    }
+  });
+
   app.get('/api/health', (c) => {
     const googleClientId = c.env?.GOOGLE_CLIENT_ID?.trim() || null;
     return c.json({
@@ -62,6 +78,7 @@ export function createApp() {
       spotifySearchConfigured: Boolean(c.env?.SPOTIFY_CLIENT_SECRET?.trim()),
       googleClientId,
       googleAuthConfigured: Boolean(googleClientId),
+      pushConfigured: isPushConfigured(c.env ?? {}),
     });
   });
 
@@ -70,6 +87,7 @@ export function createApp() {
   app.route('/api/clans', clanRoutes);
   app.route('/api/leagues', leagueRoutes);
   app.route('/api/join', inviteRoutes);
+  app.route('/api/notifications', notificationRoutes);
   app.route('/api', roundRoutes);
   app.route('/api/rounds', submissionRoutes);
   app.route('/api/rounds', voteRoutes);
@@ -89,6 +107,11 @@ const app = createApp();
 export default {
   fetch: app.fetch,
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(syncAllDueRounds(env.DB));
+    ctx.waitUntil(
+      (async () => {
+        await syncAllDueRounds(env.DB);
+        await dispatchNotifications(env);
+      })()
+    );
   },
 };

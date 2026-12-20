@@ -2067,3 +2067,9 @@
 .account-submit {
   width: 100%;
 }
+
+.inline-icon {
+  display: inline-block;
+  vertical-align: -2px;
+  flex-shrink: 0;
+}
