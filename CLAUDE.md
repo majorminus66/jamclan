@@ -52,6 +52,8 @@ worker/src/
   lib/deadlines.ts     Round state machine + deadline/pacing logic
   lib/scoring.ts       Ballot validation, round results, leaderboards, tie-breakers
   lib/relationships.ts Biggest Fan / Critic / Taste Ally / Rival stats
+  lib/notifications.ts Push event scan + dedupe/dispatch (cron and after mutations); per-user toggles
+  lib/webPush.ts       VAPID signing + RFC 8291 payload encryption (WebCrypto, no deps)
   lib/spotifyApp.ts    Client-credentials Spotify search, track lookup, album-art hydration
   middleware/auth.ts   requireAuth (Bearer JWT) and getAuthUser
   __tests__/           vitest suites; sqliteD1.ts is an in-memory D1 shim on node:sqlite
@@ -119,6 +121,12 @@ migrations, `wrangler deploy`, or `wrangler secret` without the user's go-ahead,
 `worker/.dev.vars` (gitignored).
 
 ## Gotchas
+
+- **Web push (PWA):** `web/public/sw.js` + `manifest.webmanifest`; settings live in the profile
+  menu → Notifications. Needs Worker secrets `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`
+  (`npm --prefix worker run vapid:generate`, then `wrangler secret put` each; locally in
+  `worker/.dev.vars`). Without them the API reports `pushConfigured: false` and the UI says so.
+  iOS only allows push from a Home Screen install, and the permission prompt must come from a tap.
 
 - The app uses `HashRouter` with Vite `base` `/jamclan/`; invite links look like
   `…/jamclan/#/?join=CODE`.

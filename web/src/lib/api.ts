@@ -7,6 +7,8 @@ import type {
   LeagueDetailPayload,
   LeagueListItem,
   LeagueRules,
+  NotificationSettings,
+  NotificationState,
   RoundDetail,
   RoundStatus,
   RoundWorkspacePayload,
@@ -107,6 +109,30 @@ export const api = {
   },
   me() {
     return request<{ user: User }>('/api/auth/me');
+  },
+  getNotificationState() {
+    return request<NotificationState>('/api/notifications/settings');
+  },
+  updateNotificationSettings(patch: Partial<NotificationSettings>) {
+    return request<NotificationState>('/api/notifications/settings', {
+      method: 'PUT',
+      body: JSON.stringify(patch),
+    });
+  },
+  subscribePush(subscription: { endpoint: string; keys: { p256dh: string; auth: string } }) {
+    return request<NotificationState>('/api/notifications/subscribe', {
+      method: 'POST',
+      body: JSON.stringify(subscription),
+    });
+  },
+  unsubscribePush(endpoint: string) {
+    return request<NotificationState>('/api/notifications/unsubscribe', {
+      method: 'POST',
+      body: JSON.stringify({ endpoint }),
+    });
+  },
+  sendTestPush() {
+    return request<{ sent: number }>('/api/notifications/test', { method: 'POST' });
   },
   getAccountSecurity() {
     return request<{ security: AccountSecurity }>('/api/auth/me/security');

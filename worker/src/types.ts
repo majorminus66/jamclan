@@ -10,6 +10,10 @@ export interface Env {
   SPOTIFY_CLIENT_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
   ALLOWED_ORIGINS?: string;
+  /** Web push (VAPID). Public key is a var; the private key is a wrangler secret. */
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
 }
 
 export interface AuthUser {
