@@ -5,7 +5,6 @@ import { syncRoundDeadline } from '../lib/deadlines';
 import {
   computeLeaguePairMetrics,
   fromLeaguePairStatRows,
-  getUserRelationshipsFromDb,
   summarizeUserRelationships,
   syncLeagueCompletionAndRelationships,
   type PairMetricAccumulator,
@@ -668,9 +667,6 @@ clans.get('/:clanId', async (c) => {
     completedLeaguesCount
   );
 
-  const clanMemberIds = Array.from(playerStats.keys());
-  const allTimeWithClan = await getUserRelationshipsFromDb(c.env.DB, user.id, clanMemberIds);
-
   return c.json({
     clan: serializeClan(clan, membership.role),
     summary: {
@@ -692,7 +688,6 @@ clans.get('/:clanId', async (c) => {
     leagues: leagueCards,
     myRelationships: {
       inClan: inClanRelationships,
-      allTimeWithClan,
     },
   });
 });
