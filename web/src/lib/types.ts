@@ -471,6 +471,5 @@ export interface ClanDetailPayload {
   }>;
   myRelationships: {
     inClan: UserRelationshipSummary;
-    allTimeWithClan: UserRelationshipSummary;
   };
 }

@@ -253,12 +253,9 @@ export function ClanDetailPage() {
             </section>
 
             <RelationshipsPanel
-              title="Your Clan Dynamics"
+              title="All-Time Clan Stats"
               subtitle="Who champions your tracks, who roasts them, and who votes like you."
-              primaryLabel="Clan Leagues"
-              secondaryLabel="All-Time Together"
               primary={myRelationships.inClan}
-              secondary={myRelationships.allTimeWithClan}
             />
 
             <div className="neu-card table-scroll">
