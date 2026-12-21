@@ -58,12 +58,20 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers.set('Authorization', `Bearer ${token}`);
   }
 
+  // iOS can leave a request hanging forever after the app resumes; fail instead of spinning.
+  const timeout = AbortSignal.timeout(20_000);
   const res = await fetch(`${API_BASE_URL}${path}`, {
     // Live game state: always hit the network (never the HTTP cache), so a reload (F5)
     // or revisit shows current submission/vote counts.
     cache: 'no-store',
     ...init,
+    signal: init.signal ?? timeout,
     headers,
+  }).catch((err: unknown) => {
+    if (err instanceof DOMException && err.name === 'TimeoutError') {
+      throw new Error('The server took too long to respond. Check your connection and try again.');
+    }
+    throw err;
   });
 
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
