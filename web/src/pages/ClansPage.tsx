@@ -130,7 +130,7 @@ export function ClansPage() {
             {clans.map((c) => (
               <div
                 key={c.id}
-                className="neu-card"
+                className="neu-card neu-card-interactive"
                 style={{ justifyContent: 'space-between', cursor: 'pointer' }}
                 role="link"
                 tabIndex={0}
