@@ -11,7 +11,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { api } from '../lib/api';
 import { deadlineModeLabel, formatDeadline, formatTimeRemaining, phaseLabel } from '../lib/format';
-import { createRoundPlaylist } from '../lib/spotifyPkce';
+import { createRoundPlaylist, getStoredSpotifySession } from '../lib/spotifyPkce';
 import type { RoundStatus, RoundWorkspacePayload } from '../lib/types';
 
 function toLocalDateTimeInput(iso?: string | null): string {
@@ -201,12 +201,16 @@ export function RoundPage() {
 
   const handleGeneratePlaylist = async () => {
     if (!data) return;
-    if (!spotifySession) {
+    // A failed token refresh clears storage, so check it as well as context state.
+    if (!spotifySession || !getStoredSpotifySession()) {
       await connectSpotify();
       return;
     }
 
-    const trackIds = data.ballotTracks.map((t) => t.spotifyTrackId);
+    // Completed rounds return ranked results instead of ballot tracks.
+    const isComplete = data.round.status === 'RESULTS';
+    const tracks = isComplete ? (data.results ?? []) : data.ballotTracks;
+    const trackIds = tracks.map((t) => t.spotifyTrackId);
     if (trackIds.length === 0) {
       showToast('No tracks available to add to a playlist.', 'error');
       return;
@@ -216,7 +220,7 @@ export function RoundPage() {
     try {
       const created = await createRoundPlaylist({
         name: `${data.league.name} · Rd ${data.round.roundNumber}: ${data.round.prompt}`,
-        description: `JamClan anonymous round playlist — ${data.round.prompt}`,
+        description: `JamClan ${isComplete ? '' : 'anonymous '}round playlist — ${data.round.prompt}`,
         trackIds,
       });
 
@@ -236,6 +240,12 @@ export function RoundPage() {
       setPlaylistBusy(false);
     }
   };
+
+  const publishPlaylistLabel = playlistBusy
+    ? 'Publishing...'
+    : spotifySession
+      ? 'Publish Spotify Playlist'
+      : 'Connect Spotify to Publish Playlist';
 
   if (!user && authLoading) return <PageLoading label="Loading round..." />;
   if (!user) {
@@ -430,13 +440,9 @@ export function RoundPage() {
                       onClick={() => void handleGeneratePlaylist()}
                     >
                       <ListMusic size={15} />
-                      {playlistBusy
-                        ? 'Publishing...'
-                        : round.spotifyPlaylistUrl
-                          ? 'Regenerate Spotify Playlist'
-                          : spotifySession
-                            ? 'Publish Spotify Playlist'
-                            : 'Connect Spotify to Publish Playlist'}
+                      {!playlistBusy && round.spotifyPlaylistUrl
+                        ? 'Regenerate Spotify Playlist'
+                        : publishPlaylistLabel}
                     </button>
 
                   </>
@@ -600,6 +606,9 @@ export function RoundPage() {
             results={results}
             spotifyPlaylistId={round.spotifyPlaylistId}
             spotifyPlaylistUrl={round.spotifyPlaylistUrl}
+            onPublishPlaylist={isHost ? () => void handleGeneratePlaylist() : undefined}
+            publishBusy={playlistBusy}
+            publishLabel={publishPlaylistLabel}
           />
         )}
       </div>

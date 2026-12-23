@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ExternalLink, Play, Sparkles, Trophy } from 'lucide-react';
+import { ExternalLink, ListMusic, Play, Sparkles, Trophy } from 'lucide-react';
 import { plural } from '../lib/format';
 import type { RankedSubmissionResult } from '../lib/types';
 import { AlbumArt } from './AlbumArt';
@@ -10,6 +10,10 @@ interface ResultsRevealProps {
   results: RankedSubmissionResult[];
   spotifyPlaylistId: string | null;
   spotifyPlaylistUrl: string | null;
+  /** Host only: publishes the playlist if the round finished without one. */
+  onPublishPlaylist?: () => void;
+  publishBusy?: boolean;
+  publishLabel?: string;
 }
 
 function tieReasonText(item: RankedSubmissionResult): string | null {
@@ -29,6 +33,9 @@ export function ResultsReveal({
   results,
   spotifyPlaylistId,
   spotifyPlaylistUrl,
+  onPublishPlaylist,
+  publishBusy = false,
+  publishLabel,
 }: ResultsRevealProps) {
   const [openPlayers, setOpenPlayers] = useState<Record<string, boolean>>({});
   const [showPlaylistEmbed, setShowPlaylistEmbed] = useState(false);
@@ -45,40 +52,55 @@ export function ResultsReveal({
 
   return (
     <div className="stack-lg">
-      {spotifyPlaylistUrl && (
-        <div className="neu-card stack-md">
-          <div className="row-between">
-            <div className="row-gap">
-              <Trophy size={18} />
-              <span style={{ fontWeight: 800 }}>Round Playlist & Final Standings</span>
-            </div>
-            <div className="row-gap">
-              {spotifyPlaylistId && (
-                <button
-                  type="button"
-                  className="btn btn-neu btn-sm"
-                  onClick={() => setShowPlaylistEmbed((v) => !v)}
-                >
-                  <Play size={14} />
-                  {showPlaylistEmbed ? 'Hide Playlist' : 'Listen Inline'}
-                </button>
-              )}
-              <a
-                href={spotifyPlaylistUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="btn btn-spotify btn-sm"
-              >
-                Open Playlist
-                <ExternalLink size={14} />
-              </a>
-            </div>
+      <div className="neu-card stack-md">
+        <div className="row-between">
+          <div className="row-gap">
+            <Trophy size={18} />
+            <span style={{ fontWeight: 800 }}>Round Playlist & Final Standings</span>
           </div>
-          {showPlaylistEmbed && spotifyPlaylistId && (
-            <SpotifyEmbed kind="playlist" spotifyId={spotifyPlaylistId} title="Round Playlist" />
-          )}
+          <div className="row-gap">
+            {spotifyPlaylistUrl ? (
+              <>
+                {spotifyPlaylistId && (
+                  <button
+                    type="button"
+                    className="btn btn-neu btn-sm"
+                    onClick={() => setShowPlaylistEmbed((v) => !v)}
+                  >
+                    <Play size={14} />
+                    {showPlaylistEmbed ? 'Hide Playlist' : 'Listen Inline'}
+                  </button>
+                )}
+                <a
+                  href={spotifyPlaylistUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-spotify btn-sm"
+                >
+                  Open Playlist
+                  <ExternalLink size={14} />
+                </a>
+              </>
+            ) : onPublishPlaylist ? (
+              <button
+                type="button"
+                id="results-publish-playlist-btn"
+                className="btn btn-spotify btn-sm"
+                disabled={publishBusy}
+                onClick={onPublishPlaylist}
+              >
+                <ListMusic size={15} />
+                {publishLabel}
+              </button>
+            ) : (
+              <span className="field-label">The host hasn&apos;t published it yet</span>
+            )}
+          </div>
         </div>
-      )}
+        {showPlaylistEmbed && spotifyPlaylistId && (
+          <SpotifyEmbed kind="playlist" spotifyId={spotifyPlaylistId} title="Round Playlist" />
+        )}
+      </div>
 
       <div className="stack-md">
         {results.map((item) => {
